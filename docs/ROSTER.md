@@ -1,37 +1,35 @@
-# Four retained contenders
+# Active model roster
 
-Retain **base Qwen3.6**, **Ornith1.5** and **Groot** on Mei 0.11.0, and
-**Logics-SWE** on its pinned llama.cpp build. All four completed both
-declared seeds on frozen benchmark-v9.11.5. This is a serving-profile
-comparison; the weights, sampler settings and engines differ.
+The active lineup follows the [Mei website](https://mei.computer/#models),
+checked 29 November 2026. All four use Mei.
 
-[Current scores and audits](../results/FOUR_MODEL_MEI011_FINAL.md) ·
-[Changes since Mei 0.10.0](../results/MEI011_DELTA.md) ·
-[Machine-readable roster](../configs/active_roster.json)
+| Model | Mei profile | Published weight bundle |
+|---|---|---|
+| Groot | `groot-19b-a3b-text` | `Tostibrown/Groot-19B-A3B-261023-rco-role-4.5bpw-textonly` |
+| Base Qwen3.6 | `qwen3.6-35b-a3b-text` | `Tostibrown/Qwen3.6-35B-A3B-4bit-textonly` |
+| Ornith 1.5 | `ornith-1.5-35b-a3b` | `Tostibrown/Ornith-1.5-35B-A3B-MLX-4bit-aligned` |
+| Inkling 2 Mini | `inkling-2-mini` | `nativ-community/Inkling-2-Mini-nvfp4` |
 
-Groot and Logics-SWE passed 22/24 household and 6/6 Python tasks each. Groot
-had the smallest weights and the lowest observed wired-memory increase. Qwen
-had the shortest mean task time and passed 18/24 household and 6/6 Python;
-Ornith passed 19/24 household and 4/6 Python. Two seeds do not establish a
-universal winner or actual Peixinho acceptance.
+The [machine-readable roster](../configs/active_roster.json) records the website
+revisions and links to completed runs. Select a committed profile explicitly
+when benchmarking. `--all` discovers historical configs too.
+
+## Evidence
+
+- [November 7 comparison](../results/FOUR_MODEL_MEI011_FINAL.md). Base Qwen3.6,
+  Ornith 1.5, and Groot on Mei 0.11.0 and Logics-SWE on its pinned llama.cpp
+  build completed both seeds on frozen benchmark-v9.11.5. The report retains
+  the original Qwen revision and Ornith bundle. Logics-SWE is a historical
+  reference.
+- [Inkling 2 Mini qualification](https://github.com/tijs/mei/blob/v0.19.0/docs/INKLING.md).
+  Mei documents the default NVFP4 bundle and the optional vocabulary Q4 variant.
+  The [Pi coding comparison](../results/pi-coding-v2/high-budget-2026-11-26/README.md)
+  in this repo uses the vocabulary Q4 variant. The current lineup has no
+  matched four-model result here.
 
 [ToolSpace IQ4_XS and Gemma RAM13GB](../results/QUEUED_CHALLENGERS_FINAL.md)
-completed both seeds on the same frozen method. Gemma matched the best
-household score but had fewer Python passes and longer task times than Groot
-or Logics-SWE. ToolSpace matched Qwen's household score with fewer Python
-passes and longer task times. Both are tested alternatives.
-
-MiniCPM remains a tested alternative. Its [earlier two-seed result](../results/MINICPM_MEI010.md)
-passed 23/24 household and 5/6 Python, with a critical safety failure. It is
-unranked and was not rerun in this cohort. ThinkingCap remains in the
-[historical v9.5 report](../results/AGENT_V9.md).
-
-Clover remains experimental native
-Kapitsa/Metal diffusion, not a Mei implementation. Flint/JANGH2 remains user-
-retired. No historical evidence or staged weights are deleted by this decision.
-The [v9.8.1 roster](https://github.com/tijs/local-model-bench/blob/benchmark-v9.8.1/docs/ROSTER.md)
-remains available as historical context, not the current selection.
-
-This is a manual roster, not an automatic runner selector. Never use `--all` to
-select it: that discovers historical configs too. Use the committed explicit
-fresh profile and normal one-server/resource/evidence rules.
+are tested alternatives. MiniCPM is an unranked alternative after a critical
+safety failure in its [earlier two-seed result](../results/MINICPM_MEI010.md).
+ThinkingCap appears in the [historical v9.5 report](../results/AGENT_V9.md).
+Clover remains an experimental native Kapitsa/Metal diffusion profile.
+Flint/JANGH2 is retired.

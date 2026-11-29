@@ -1,10 +1,8 @@
 # Historical candidate campaign — completed 2 November 2026
 
-The current roster retains **Qwen, Ornith, Groot and Logics-SWE** after eight
-fresh v9.10 runs. [Current results and graphs](../results/AGENT_SUMMARY.md) ·
-[Current roster](ROSTER.md). The campaign history below keeps its original
-measurement identities; earlier two-primary decisions and pending checkpoints
-are superseded by the current four-model comparison.
+This campaign selected Qwen, Ornith, Groot and Logics-SWE for eight v9.10
+runs. See the [v9.10 results and graphs](../results/AGENT_SUMMARY_V9.10.md)
+and the [active roster](ROSTER.md).
 
 The campaign tests Groot, ThinkingCap, Logics-SWE and Clover alongside the
 completed MiniCPM, Qwen and Ornith reference profiles. Every scored attempt uses

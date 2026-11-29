@@ -872,6 +872,7 @@ def main():
     # excludes prefill AND whatever the server does after the final token.
     decode_window_seconds = 0.0
     usage_estimated = False
+    reasoning_token_counts = []
     total_cost_usd = None  # only hosted/metered backends (e.g. OpenRouter)
     # report this in their usage object; stays None for local models
     # Backend-reported prefill/decode split, summed over the run's turns.
@@ -920,6 +921,9 @@ def main():
             usage = resp.get("usage", {})
             prompt_tokens += usage.get("prompt_tokens", 0)
             completion_tokens += usage.get("completion_tokens", 0)
+            details = usage.get("completion_tokens_details") or {}
+            reasoning_count = details.get("reasoning_tokens")
+            reasoning_token_counts.append(reasoning_count if type(reasoning_count) is int else None)
             if usage.get("cost") is not None:
                 total_cost_usd = (total_cost_usd or 0) + usage["cost"]
             turn_timings = resp.get("timings") or {}
@@ -1056,6 +1060,10 @@ def main():
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,
         "total_tokens": prompt_tokens + completion_tokens,
+        "reasoning_tokens": (
+            sum(reasoning_token_counts)
+            if reasoning_token_counts and None not in reasoning_token_counts else None
+        ),
         "wall_seconds": round(wall, 3),
         "tokens_per_second": round(completion_tokens / wall, 2) if wall > 0 else None,
         "ttft_seconds": round(ttft_seconds, 3) if ttft_seconds is not None else None,

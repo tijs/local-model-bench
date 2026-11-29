@@ -1,19 +1,17 @@
 # Documentation
 
-Start with the [project overview and current scores](../README.md). The current
-comparison covers twelve synthetic household tasks and three isolated Python
-automation tasks. Peixinho is still a design; these are not application tests.
+Start with the [project overview](../README.md) and the [active model
+roster](ROSTER.md). The frozen v9.11.5 comparison covers twelve synthetic
+household tasks and three isolated Python automation tasks.
 
-## Current comparison
+## November benchmark results
 
-[Four-model results](../results/AGENT_SUMMARY.md) links to the latest complete
-comparison, including quality, time and memory graphs with one averaged point
-per profile, plus individual observations and audit links.
+[Four-model baseline results](../results/FOUR_MODEL_MEI011_FINAL.md) cover
+Qwen, Ornith, Groot, and Logics-SWE. The [six-model follow-up](../results/QUEUED_CHALLENGERS_FINAL.md)
+adds Gemma RAM13GB and ToolSpace IQ4_XS.
 
 ## Earlier results and decisions
 
-- [Retained roster](ROSTER.md): four retained serving profiles, alternatives,
-  experimental diffusion, failures and limits.
 - [Campaign completion audit](../artifacts/candidate-system-campaign-20261101/final-review-20261102/README.md):
   requirement-by-requirement evidence, released artifacts and separate open work.
 - [Six-model v9.5 reference comparison](../results/AGENT_V9.md): selected complete runs,
@@ -32,13 +30,13 @@ per profile, plus individual observations and audit links.
   Logics-SWE 11/12+3/3. All four declared trials are complete.
 - [Candidate campaign](CANDIDATE_CAMPAIGN.md): Groot, ThinkingCap, Logics-SWE,
   Clover and reference retests, with evidence links and open qualification work.
-- [Release history](releases/): method and tooling changes. Current release:
-  [benchmark-v9.11.10](https://github.com/tijs/local-model-bench/releases/tag/benchmark-v9.11.10);
-  the current scored comparison uses the frozen benchmark-v9.11.5 method.
+- [Release history](releases/): method and tooling changes, including
+  [benchmark-v9.13.0](releases/benchmark-v9.13.0.md).
 
 ## Running and understanding the benchmark
 
 - [Household workflows](PEIXINHO_STANDIN.md): synthetic state, tools and grading.
+- [GiraffeBench](../README.md#giraffebench): one-shot visual generation and reasoning-effort comparisons.
 - [Python automation](PYTHON_AUTOMATION.md): script tasks, unseen inputs,
   containment and budgets.
 - [Resource admission](RESOURCE_ADMISSION.md): capacity estimates, pressure,

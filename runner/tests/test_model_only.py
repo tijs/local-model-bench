@@ -70,7 +70,7 @@ class ModelOnlyScopeTests(unittest.TestCase):
     def test_default_does_not_select_coding(self):
         args = rb.build_arg_parser().parse_args(["--config", "x.yaml"])
         self.assertIsNone(args.coding_suites)
-        self.assertEqual(rb.MODEL_ONLY_SUITES, ("sanity", "model_tools"))
+        self.assertEqual(rb.MODEL_ONLY_SUITES, ("sanity", "model_tools", "giraffe_bench"))
 
     def test_retired_stages_refuse_before_engine_work(self):
         for stage, suites in [("coding", None), ("all", ["kiem_mini"])]:
@@ -150,7 +150,7 @@ class ModelOnlyScopeTests(unittest.TestCase):
                 self.assertTrue(rb.run_one(config))
             self.assertEqual(
                 [c[c.index("--suite") + 1] for c in calls if "--suite" in c],
-                ["sanity", "model_tools"],
+                ["sanity", "model_tools", "giraffe_bench"],
             )
             self.assertFalse(any("hermes" in str(c).lower() for c in calls))
 

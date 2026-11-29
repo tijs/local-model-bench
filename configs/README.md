@@ -1,12 +1,14 @@
 # Current Peixinho stand-in configs
 
-Retained contenders: **base Qwen3.6, Ornith1.5 and Groot / Mei 0.11.0**,
-and **Logics-SWE / llama.cpp**. All four completed two fresh runs under
-frozen benchmark-v9.11.5 using `mei-0.11.0-comparison-20261107/`. All eight
-are audited.
-[Exact run selections and cost definitions](../results/FOUR_MODEL_MEI011_FINAL.md) ·
-[Current summary](../results/AGENT_SUMMARY.md) · [Roster](active_roster.json).
-ThinkingCap/MiniCPM remain alternatives; Clover stays experimental.
+The [active roster](active_roster.json) follows the [Mei lineup](https://mei.computer/#models):
+**Groot, base Qwen3.6, Ornith 1.5, and Inkling 2 Mini**. See the
+[roster guide](../docs/ROSTER.md) for the website revisions and the distinct
+Inkling vocabulary Q4 coding profile.
+
+The November 7 comparison used Groot, Qwen and Ornith on Mei 0.11.0 and
+Logics-SWE on llama.cpp. Its eight frozen v9.11.5 runs are documented in the
+[comparison report](../results/FOUR_MODEL_MEI011_FINAL.md) and use configs
+in `mei-0.11.0-comparison-20261107/`.
 
 Flint/JANGH2 is retired by user decision. Existing Flint configs are retained
 unchanged for historical reproduction, not selected for new campaigns or
@@ -22,8 +24,9 @@ runner through `run_bench.py`. A config must declare `standin_generation_profile
 actual runtime settings, `standin_partition: development` or `heldout`, and optional
 literal `standin_smoke: true` for four tasks instead of twelve. Commit exact config
 bytes before execution. No prior config/result is relabelled. The stand-in runner
-writes only `results/standin/` and `results/STANDIN.md`; it never regenerates old
-model-only or historical composite reports. Full guide: `docs/PEIXINHO_STANDIN.md`.
+writes `results/standin/` and `results/STANDIN.md`. The managed
+`run_bench.py` command also runs GiraffeBench and records its visual results.
+See the [stand-in guide](../docs/PEIXINHO_STANDIN.md).
 
 ## Model storage
 
@@ -47,8 +50,8 @@ benchmark Mac preserve the original paths in older profiles.
 
 # Secondary model-only configs
 
-The `model-only-v1` scope runs `sanity` and `model_tools` over the model's HTTP
-endpoint. The `peixinho-standin-v1` scope above runs the separate synthetic
+Full `model-only-v1` runs use `sanity`, `model_tools`, and `giraffe_bench`
+over the model's HTTP endpoint. The `peixinho-standin-v1` scope above runs the separate synthetic
 workflow suite. Hermes profile, CLI and broad coding-agent stages are retired.
 No Peixinho app tests exist: that application is still a design.
 
@@ -564,3 +567,23 @@ executable/Metal hashes and clean source/lock pins; no rebuild occurs.
 resolved metadata. It is distinct from the legacy runner CLI `--seed` server
 flag. No seed means no new field on the wire. Statistical independence and
 cross-runtime numerical parity are not implied.
+
+### GiraffeBench reasoning levels
+
+GiraffeBench uses the documented effort scales for Qwen 3.8 27B and
+Muse Glimmer 30B. For other models it can infer a scale from distinct
+`low`, `medium`, `high`, or `xhigh` values already declared in
+`generation_profiles`. A single legacy profile value does not establish
+a scale. Use the following optional field to declare the exact supported
+values for the pinned runtime:
+
+```yaml
+giraffe_reasoning_efforts:
+  low: low
+  medium: medium
+  high: xhigh
+```
+
+Omit unsupported levels. An empty mapping explicitly selects a single
+default-mode trial. The runner keeps the prompt and sampling fixed across
+efforts, with the model-specific system setting used for Muse Glimmer.

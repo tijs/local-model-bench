@@ -6,23 +6,29 @@ agent task quality, full-run time, memory and tool reliability with **Mei
 it is still a design, so the current tests use synthetic household workflows
 and real, contained Python automation.
 
-Local benchmark version: [**benchmark-v9.12.0**](docs/releases/benchmark-v9.12.0.md).
-Published tooling release: [**benchmark-v9.11.10**](https://github.com/tijs/local-model-bench/releases/tag/benchmark-v9.11.10).
-The results below use the frozen **benchmark-v9.11.5** method with two seeds
-per profile. The MLX profiles use **Mei 0.11.0**; the GGUF profiles use pinned
-llama.cpp builds.
+Local benchmark version: [**benchmark-v9.13.0**](docs/releases/benchmark-v9.13.0.md).
 
-## Latest challenger results
+## Active models
+
+**Groot, base Qwen3.6, Ornith 1.5, and Inkling 2 Mini** are the active Mei
+lineup. See the [benchmark roster and pinned model revisions](docs/ROSTER.md)
+and the [Mei model cards](https://mei.computer/#models).
+
+The comparison below uses the frozen **benchmark-v9.11.5** method with two
+seeds per profile. Its MLX profiles use **Mei 0.11.0** and its GGUF profiles
+use pinned llama.cpp builds.
+
+## November challenger results
 
 **Gemma RAM13GB** matched Groot and Logics-SWE at 22/24 household passes, but
 passed 3/6 Python tasks and averaged 72.27 s per task. **ToolSpace IQ4_XS**
 passed 18/24 household and 4/6 Python tasks, averaging 44.63 s per task.
 Both completed their native admission checks and two scored runs with normal
-memory pressure and no swap growth. The active roster is unchanged.
+memory pressure and no swap growth.
 
 [Six-model comparison, charts and run audits](results/QUEUED_CHALLENGERS_FINAL.md)
 
-## Four retained contenders
+## November 7 baseline comparison
 
 All four ran fresh twice on the same 32 GiB Apple M1 Max, using seeds 17 and 29.
 Each run covers 12 household workflows and 3 Python tasks. No older result was
@@ -82,6 +88,31 @@ application acceptance.
 [Python tasks and containment](docs/PYTHON_AUTOMATION.md) ·
 [Configuration guide](configs/README.md) · [Documentation index](docs/README.md)
 
+## GiraffeBench
+
+Full managed runs also ask the model to produce a walking giraffe as a single
+Three.js HTML file. This one-shot adaptation of [GiraffeBench](https://keno303.github.io/giraffebench/index.html)
+uses a fresh completion for each supported effort level. Qwen 3.8 27B uses
+low, medium, and xhigh. Muse Glimmer uses its system-prompt reasoning strength.
+The runner uses distinct levels declared by other benchmark configs where
+available. A model with no documented effort scale gets one default result.
+
+Effort comparisons share a ceiling of 30,720 generated tokens and 45 minutes
+per trial. The default-only case retains 8,192 tokens and 10 minutes. The
+supervisor’s default deadline includes these trials. Explicit deadlines still
+apply.
+
+The browser check measures whether a canvas appears, the image moves, and the
+page runs without JavaScript errors. Judge the giraffe and its gait from the
+captured visual. Household and automation scores use their own task sets.
+
+The runner prints absolute paths to the PNG preview and animated GIF and
+records their paths alongside the transcript and submitted HTML in
+`results/log.jsonl`. The model-only report links the visuals by effort and trial,
+with request time and backend-reported reasoning tokens when available.
+The browser renderer uses a sandboxed Chromium with one digest-pinned Three.js
+library, fetched from jsDelivr by the harness.
+
 ## Reproduce a run
 
 Run `uv sync --locked` to install all project dependencies. `pyproject.toml`
@@ -96,13 +127,14 @@ and use the direct model path in the profile.
 
 ```sh
 uv sync --locked
+uv run --locked playwright install chromium --only-shell
 uv run --locked python -m unittest discover -s runner/tests -v
 uv run --locked python runner/supervise_bench.py \
   --config configs/<fresh-committed-profile>.yaml \
   --output artifacts/<fresh-run-id> --trials 1
 ```
 
-All three MLX profiles use the same distributed
+The three MLX profiles in the November 7 comparison use the same distributed
 [Mei v0.11.0](https://github.com/tijs/mei/releases/tag/v0.11.0)
 executable and Metal library. Logics-SWE uses its pinned llama.cpp build.
 [Exact comparison profiles](configs/mei-0.11.0-comparison-20261107/) bind model hashes,

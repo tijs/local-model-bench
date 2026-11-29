@@ -70,3 +70,12 @@ experiments. The legacy Hermes fallback and its restore script are retired;
 do not recreate them. No benchmark run automatically restores local backends.
 
 Do not publish GitHub activity or push changes without explicit permission.
+
+## GiraffeBench results in conversations
+
+Full managed runs include the one-shot GiraffeBench visual task. When reporting
+a run in a conversation, use its emitted absolute visual paths to show each
+trial's preview inline with Markdown image syntax and link its animated GIF.
+Include the model, reasoning level, trial, and render/motion verdict. If a trial has no preview,
+report its generation or renderer failure. Use the captured images to review
+the output.

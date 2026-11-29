@@ -130,10 +130,63 @@ def _is_transport_failure(error_text):
     return any(marker in text for marker in _TRANSPORT_FAILURE_MARKERS)
 
 
+MODEL_ONLY_SUITES = ("sanity", "model_tools", "giraffe_bench")
+
+
 def active_suite_scope(suite):
-    if suite not in ("sanity", "model_tools"):
-        raise ValueError("application runtime suites are retired; use sanity/model_tools")
+    if suite not in MODEL_ONLY_SUITES:
+        raise ValueError("application runtime suites are retired; use sanity/model_tools/giraffe_bench")
     return "model-only-v1"
+
+
+def suite_tasks(suite, task_spec, config, model):
+    """Resolve GiraffeBench lanes from model and backend capabilities."""
+    if suite != "giraffe_bench":
+        return task_spec["tasks"]
+
+    levels = ("low", "medium", "high")
+    model_repo = model.partition(" ")[0].partition(":")[0].rsplit("/", 1)[-1]
+    muse = model_repo == "Muse-Glimmer-30B" or model_repo.startswith("Muse-Glimmer-30B-")
+    mapping = config.get("giraffe_reasoning_efforts")
+    if mapping is None:
+        if model_repo == "Qwen3.8-27B" or model_repo.startswith("Qwen3.8-27B-"):
+            # Qwen's model card documents these three distinct settings.
+            mapping = {"low": "low", "medium": "medium", "high": "xhigh"}
+        elif muse:
+            mapping = {level: level for level in levels}
+        else:
+            declared = {
+                profile.get("reasoning_effort")
+                for profile in (config.get("generation_profiles") or {}).values()
+            }
+            # A lone medium in legacy profiles also represents a placeholder
+            # for models whose templates provide no effort scale.
+            mapping = {level: level for level in levels if level in declared}
+            if "xhigh" in declared and "high" not in mapping:
+                mapping["high"] = "xhigh"
+            if len(mapping) < 2:
+                mapping = {}
+    if (
+        not isinstance(mapping, dict)
+        or mapping.keys() - set(levels)
+        or any(not isinstance(value, str) or not value.strip() for value in mapping.values())
+        or len(set(mapping.values())) != len(mapping)
+    ):
+        raise ValueError("giraffe_reasoning_efforts must map low/medium/high to distinct effort strings")
+
+    tasks = []
+    for task in task_spec["tasks"]:
+        if not mapping:
+            tasks.append(dict(task, effort_level="default"))
+        for level in levels:
+            if level in mapping:
+                tasks.append(dict(
+                    task, id=f"{task['id']}-{level}", effort_level=level,
+                    reasoning_effort=mapping[level],
+                    reasoning_control="system_prompt" if muse else "reasoning_effort",
+                    reasoning_budget=task_spec["reasoning_budget"],
+                ))
+    return tasks
 
 
 def main(*, _allow_archived_suites=False):
@@ -177,8 +230,8 @@ def main(*, _allow_archived_suites=False):
     task_file = REPO / "tasks" / f"{args.suite}.yaml"
     task_spec = yaml.safe_load(task_file.read_text())
     args.benchmark_scope = args.benchmark_scope or task_spec.get("benchmark_scope")
-    if args.benchmark_scope and args.suite not in ("sanity", "model_tools"):
-        ap.error("model-only scope accepts only sanity/model_tools; application runtime suites are retired")
+    if args.benchmark_scope and args.suite not in MODEL_ONLY_SUITES:
+        ap.error("model-only scope accepts only sanity/model_tools/giraffe_bench; application runtime suites are retired")
     if task_spec.get("runner") != "prompt":
         sys.exit(f"{task_file} is not a prompt-runner suite (runner: {task_spec.get('runner')!r})")
 
@@ -205,6 +258,7 @@ def main(*, _allow_archived_suites=False):
     )
     log_path = REPO / "results" / "log.jsonl"
 
+    config_yaml = {}
     config_path = config_hash = None
     rank_eligible = True
     system_prompt_suffix = None
@@ -322,16 +376,30 @@ def main(*, _allow_archived_suites=False):
                 )
             hermes_ops_generation = generation_profiles[selected_profile_name]
 
+    if args.suite == "giraffe_bench" and args.generation_profile is not None:
+        ap.error("GiraffeBench uses the model's configured reasoning levels")
+
     rows = []
-    for task in task_spec["tasks"]:
+    for task in suite_tasks(args.suite, task_spec, config_yaml, args.model):
         if args.only_task and task["id"] != args.only_task:
             continue
+        effort_level = task.get("effort_level")
+        effort = task.get("reasoning_effort")
+        generation = hermes_ops_generation
+        profile_name = selected_profile_name
+        effort_control = task.get("reasoning_control")
+        budget = task.get("reasoning_budget", task_spec)
+        trial_timeout = budget.get("task_timeout_seconds", task_timeout)
+        if effort_level:
+            generation = {"reasoning_effort": effort} if effort_control == "reasoning_effort" else {}
+            profile_name = effort_level
         for trial in range(1, args.trials + 1):
             result_path_rel = None
             partial_output_rel = None
             timeout_phase = None
             parsed = {}
             peak_rss_gb = None
+            visual = None
             try:
                 with tempfile.TemporaryDirectory() as td:
                     td = Path(td)
@@ -343,9 +411,13 @@ def main(*, _allow_archived_suites=False):
                         prompt_spec["system_prompt"] = (REPO / prompt_spec.pop("system_prompt_file")).read_text()
                     if "tools_file" in prompt_spec:
                         prompt_spec["tools"] = json.loads((REPO / prompt_spec.pop("tools_file")).read_text())
-                    if system_prompt_suffix:
+                    suffix = system_prompt_suffix
+                    if effort_control == "system_prompt":
+                        suffix = re.sub(r"(?im)^reasoning strength:[^\n]*", "", suffix or "").strip()
+                        suffix = f"{suffix}\nReasoning strength: {effort}".strip()
+                    if suffix:
                         prompt_spec["system_prompt"] = (
-                            prompt_spec.get("system_prompt", "") + "\n\n" + system_prompt_suffix
+                            prompt_spec.get("system_prompt", "") + "\n\n" + suffix
                         )
                     spec_path.write_text(json.dumps(prompt_spec))
                     check_path.write_text(json.dumps(task["check"]))
@@ -356,14 +428,17 @@ def main(*, _allow_archived_suites=False):
                         "--base-url", args.base_url,
                         "--model", args.request_model or args.model,
                         "--spec", str(spec_path),
-                        "--timeout", str(timeout),
+                        "--timeout", str(budget.get("timeout_seconds", timeout)),
                         "--max-turns", str(max_turns),
                     ]
                     if api_key_env:
                         cmd += ["--api-key-env", api_key_env]
-                    if hermes_ops_max_tokens is not None:
-                        cmd += ["--max-tokens", str(hermes_ops_max_tokens)]
-                    if not hermes_ops_generation:
+                    max_tokens = hermes_ops_max_tokens
+                    if effort_level:
+                        max_tokens = budget["max_tokens"]
+                    if max_tokens is not None:
+                        cmd += ["--max-tokens", str(max_tokens)]
+                    if not generation and effort is None:
                         # Historic deterministic default, preserved
                         # byte-for-byte: with NO generation profile selected,
                         # temperature is explicitly 0 (see run_prompt.py's
@@ -383,7 +458,7 @@ def main(*, _allow_archived_suites=False):
                     # explicitly selected, so old configs and non-hermes_ops
                     # suites without --generation-profile keep the historic
                     # deterministic body.
-                    for key, value in hermes_ops_generation.items():
+                    for key, value in generation.items():
                         cmd += [f"--{key.replace('_', '-')}", str(value)]
                     if connect_timeout is not None:
                         cmd += ["--connect-timeout", str(connect_timeout)]
@@ -410,7 +485,7 @@ def main(*, _allow_archived_suites=False):
                     # transient peak mid-generation.
                     rss_sampler = PeakRSSSampler(raw_port).start()
                     run_stdout, run_stderr, _rc, task_timed_out = run_with_task_deadline(
-                        cmd, timeout=task_timeout,
+                        cmd, timeout=trial_timeout,
                     )
                     peak_rss_gb = rss_sampler.stop()
                     result_path.write_text(run_stdout)
@@ -431,6 +506,12 @@ def main(*, _allow_archived_suites=False):
                     model_slug = re.sub(r"[^A-Za-z0-9._-]+", "_", args.model)
                     trial_suffix = f"_trial{trial}" if args.trials > 1 else ""
                     durable_result_path = result_dir / f"{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}_{model_slug}{trial_suffix}.json"
+                    visual_task = task["check"].get("type") == "giraffe_render"
+                    if visual_task:
+                        result_dir = Path(tempfile.mkdtemp(
+                            prefix=durable_result_path.stem + "_", dir=result_dir,
+                        ))
+                        durable_result_path = result_dir / "transcript.json"
                     durable_result_path.write_text(run_stdout or "{}")
                     result_path_rel = str(durable_result_path.relative_to(REPO))
 
@@ -447,7 +528,7 @@ def main(*, _allow_archived_suites=False):
                             durable_result_path.stem + "_partial.txt"
                         )
                         partial_path.write_text(
-                            f"--- task timed out after {task_timeout}s "
+                            f"--- task timed out after {trial_timeout}s "
                             f"(process group terminated) ---\n\n"
                             f"--- partial stdout ---\n{run_stdout}\n\n"
                             f"--- stderr ---\n{run_stderr}\n"
@@ -489,7 +570,7 @@ def main(*, _allow_archived_suites=False):
                         timeout_phase = "task_deadline"
                         grade_output = (
                             f"TIMEOUT (model/engine): task exceeded its "
-                            f"{task_timeout}s budget and its process group was "
+                            f"{trial_timeout}s budget and its process group was "
                             f"terminated. Partial output: {partial_output_rel}"
                         )
                     elif _is_transport_failure(parsed.get("error")):
@@ -525,6 +606,37 @@ def main(*, _allow_archived_suites=False):
                         grade_output = "HARNESS ERROR (not a graded model result): " + (
                             run_stderr.strip()[-1000:] or "run_prompt.py produced no parseable output"
                         )
+                    elif visual_task:
+                        if parsed.get("error"):
+                            passed, grade_output = False, str(parsed["error"])
+                        else:
+                            render_stdout, render_stderr, code, render_timeout = run_with_task_deadline(
+                                [sys.executable, str(REPO / "runner" / "giraffe_render.py"),
+                                 str(durable_result_path), str(result_dir)],
+                                timeout=75, grace=3,
+                            )
+                            harness_crashed = code != 0 or render_timeout
+                            if harness_crashed:
+                                grade_output = (
+                                    "Renderer deadline exceeded" if render_timeout
+                                    else render_stderr.strip()[-1500:]
+                                )
+                                visual = {"error": grade_output}
+                            else:
+                                visual = json.loads(render_stdout)
+                                grade_output = visual.get("message") or (
+                                    f"{visual['frames']} frames, "
+                                    f"{visual['largest_frame_change_pixels']} changed pixels, "
+                                    f"{len(visual['page_errors'])} browser errors"
+                                )
+                            passed = visual.get("pass") is True
+                            for field, name in (
+                                ("html_path", "index.html"), ("preview_path", "preview.png"),
+                                ("animation_path", "walk.gif"),
+                            ):
+                                artifact = result_dir / name
+                                if artifact.is_file():
+                                    visual[field] = str(artifact.relative_to(REPO))
                     else:
                         grade = subprocess.run(
                             [
@@ -576,9 +688,9 @@ def main(*, _allow_archived_suites=False):
                 # actually on the wire are additionally recorded per-run in
                 # the durable result JSON's `generation` field and surfaced
                 # here via `generation` when the result was parseable.
-                "generation_profile": selected_profile_name,
+                "generation_profile": profile_name,
                 "generation_overrides": (
-                    dict(hermes_ops_generation) if hermes_ops_generation else None
+                    dict(generation) if generation else None
                 ),
                 "harness_error": harness_crashed,
                 "result_path": result_path_rel,
@@ -626,7 +738,7 @@ def main(*, _allow_archived_suites=False):
                 ),
                 "total_cost_usd": parsed.get("total_cost_usd"),
                 "run_error": parsed.get("error") or (
-                    f"task deadline exceeded ({task_timeout}s) — process group terminated"
+                    f"task deadline exceeded ({trial_timeout}s) — process group terminated"
                     if timeout_phase == "task_deadline" else None
                 ),
                 "usage_estimated": parsed.get("usage_estimated", False),
@@ -639,6 +751,22 @@ def main(*, _allow_archived_suites=False):
                 "peak_rss_gb": round(peak_rss_gb, 2) if peak_rss_gb is not None else None,
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
+            if effort_level:
+                row.update(
+                    effort_level=effort_level,
+                    reasoning_effort=effort,
+                    reasoning_control=effort_control,
+                    reasoning_tokens=parsed.get("reasoning_tokens"),
+                    max_tokens=budget["max_tokens"],
+                    task_timeout_seconds=trial_timeout,
+                )
+            if visual is not None:
+                row["visual"] = visual
+                if visual.get("preview_path"):
+                    preview = REPO / visual["preview_path"]
+                    print(f"GiraffeBench visual ({effort_level}, trial {trial}): {preview}")
+                if visual.get("animation_path"):
+                    print(f"GiraffeBench animation ({effort_level}, trial {trial}): {REPO / visual['animation_path']}")
             rows.append(row)
             # Written immediately, not batched (adversarial review
             # finding H-3, same fix as run_fixture_suite.py) — a

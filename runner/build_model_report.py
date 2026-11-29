@@ -8,6 +8,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 from statistics import median
+from urllib.parse import quote
 
 REPO = Path(__file__).resolve().parents[1]
 SCOPE = "model-only-v1"
@@ -67,6 +68,31 @@ def render(rows):
         ),
         "",
     ]
+    visual_rows = [row for row in rows if row.get("benchmark_scope") == SCOPE
+                   and row["suite"] == "giraffe_bench"]
+    if visual_rows:
+        lines.extend(["## GiraffeBench visuals", ""])
+        for row in reversed(visual_rows):
+            visual = row.get("visual") or {}
+            links = [
+                f"[{label}]({quote(visual[key].removeprefix('results/'))})"
+                for key, label in (("preview_path", "Preview"), ("animation_path", "Animation"))
+                if visual.get(key)
+            ]
+            verdict = "Harness error" if row.get("harness_error") else "Pass" if row["pass"] else "Fail"
+            label = f"{row['model']} · {row.get('inference_engine')} · {row.get('timestamp')} · trial {row['trial']}"
+            evidence = " · ".join(links) if links else "Preview unavailable"
+            level = row.get("effort_level", "original")
+            native = row.get("reasoning_effort")
+            if native and native != level:
+                level = f"{level} ({native})"
+            label += f" · {level}"
+            if row.get("wall_seconds") is not None:
+                label += f" · {row['wall_seconds']:.1f}s"
+            if row.get("reasoning_tokens") is not None:
+                label += f" · {row['reasoning_tokens']:,} reasoning tokens"
+            lines.append(f"- {label} · {verdict} · {evidence}")
+        lines.append("")
     return "\n".join(lines)
 
 

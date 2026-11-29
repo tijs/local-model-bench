@@ -33,9 +33,9 @@ from kapitsa_provenance import acquire_gpu_lock, verify_kapitsa_runtime
 from llama_provenance import verify_llama_runtime
 from mei_provenance import verify_mei_runtime
 from owned_process import OwnedSession
+from run_prompt_suite import MODEL_ONLY_SUITES, suite_tasks
 
 REPO = Path(__file__).resolve().parent.parent
-MODEL_ONLY_SUITES = ("sanity", "model_tools")
 MODEL_ONLY_SCOPE = "model-only-v1"
 
 
@@ -525,6 +525,34 @@ def _record_authorized_disk_floor_override(config_path, config_content, config_h
     return snapshot
 
 
+def run_model_prompt_suite(
+    suite, suite_config_path, base_url, model, request_model, inference_engine,
+    trials, generation_profile=None,
+):
+    print(f"\n--- {suite} ({MODEL_ONLY_SCOPE}) ---")
+    task_spec = yaml.safe_load((REPO / "tasks" / f"{suite}.yaml").read_text())
+    config = yaml.safe_load(suite_config_path.read_text()) if suite == "giraffe_bench" else {}
+    expected = {task["id"] for task in suite_tasks(suite, task_spec, config, model)}
+    with tempfile.TemporaryDirectory() as td:
+        summary_path = Path(td) / "summary.json"
+        command = [sys.executable, str(REPO / "runner" / "run_prompt_suite.py"),
+                   "--suite", suite, "--base-url", base_url, "--model", model,
+                   "--request-model", request_model, "--inference-engine", inference_engine,
+                   "--config", str(suite_config_path), "--trials", str(trials),
+                   "--benchmark-scope", MODEL_ONLY_SCOPE, "--summary-out", str(summary_path)]
+        if suite == "model_tools" and generation_profile:
+            command += ["--generation-profile", generation_profile]
+        proc = run(command)
+        try:
+            rows = json.loads(summary_path.read_text())
+        except (OSError, ValueError):
+            rows = None
+        if proc.returncode != 0 or not complete_model_summary(rows, expected, trials):
+            print(f"FAILED: {suite} did not produce complete, usable model-only rows")
+            return None, expected
+    return rows, expected
+
+
 def _run_one_impl(config_path: Path, cfg, config_hash, trials: int = 1, coding_suites=None, stage="all",
                   seed=None, generation_profile=None, reasoning=None, force_disk_gate=False,
                   allow_disk_floor_override=False, *, config_content=None, owned_processes=None):
@@ -753,32 +781,23 @@ def _run_one_impl(config_path: Path, cfg, config_hash, trials: int = 1, coding_s
                 if proc.returncode != 0 or not complete_model_summary(rows, set(AUTOMATION_TASK_IDS), trials):
                     print("FAILED: automation suite did not complete with usable task/trial coverage")
                     return
-        return True
+        rows, _ = run_model_prompt_suite(
+            "giraffe_bench", suite_config_path, base_url, model, request_model,
+            inference_engine, trials,
+        )
+        report_ok = _model_report()
+        return rows is not None and report_ok
 
     for suite in MODEL_ONLY_SUITES:
         if suite != "sanity" and viable == "sanity_only":
             break
-        print(f"\n--- {suite} ({MODEL_ONLY_SCOPE}) ---")
-        expected = {task["id"] for task in yaml.safe_load(
-            (REPO / "tasks" / f"{suite}.yaml").read_text())["tasks"]}
-        with tempfile.TemporaryDirectory() as td:
-            summary_path = Path(td) / "summary.json"
-            command = [sys.executable, str(REPO / "runner" / "run_prompt_suite.py"),
-                       "--suite", suite, "--base-url", base_url, "--model", model,
-                       "--request-model", request_model, "--inference-engine", inference_engine,
-                       "--config", str(suite_config_path), "--trials", str(trials),
-                       "--benchmark-scope", MODEL_ONLY_SCOPE, "--summary-out", str(summary_path)]
-            if suite == "model_tools" and generation_profile:
-                command += ["--generation-profile", generation_profile]
-            proc = run(command)
-            try:
-                rows = json.loads(summary_path.read_text())
-            except (OSError, ValueError):
-                rows = None
-            if proc.returncode != 0 or not complete_model_summary(rows, expected, trials):
-                print(f"FAILED: {suite} did not produce complete, usable model-only rows")
-                _model_report()
-                return
+        rows, expected = run_model_prompt_suite(
+            suite, suite_config_path, base_url, model, request_model, inference_engine,
+            trials, generation_profile,
+        )
+        if rows is None:
+            _model_report()
+            return
         if suite == "sanity":
             assert isinstance(rows, list)  # established by complete_model_summary above
             for task_id in expected:
