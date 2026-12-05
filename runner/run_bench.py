@@ -733,10 +733,14 @@ def _run_one_impl(config_path: Path, cfg, config_hash, trials: int = 1, coding_s
 
     base_url = api_base_url or f"http://127.0.0.1:{proxy_port if needs_proxy else raw_port}/v1"
 
+    maximum_mei_visual = (
+        cfg.get("inference_engine") == "mei" and cfg.get("giraffe_only") is True
+        and cfg.get("giraffe_budget", {}).get("mode") == "maximum_verified"
+    )
     if cfg.get("inference_engine") == "mei" and cfg.get("mei_source_commit"):
         identity = verify_mei_runtime(cfg, base_url=base_url)
         print("Mei runtime provenance: " + json.dumps(identity, sort_keys=True))
-        if cfg.get("giraffe_budget", {}).get("mode") == "maximum_verified":
+        if maximum_mei_visual:
             from probe_mei import request_json
             status, _ = request_json(base_url.rstrip("/") + "/mei/status", timeout=15)
             if status.get("contextCap") != cfg["context_cap"]:
@@ -755,6 +759,9 @@ def _run_one_impl(config_path: Path, cfg, config_hash, trials: int = 1, coding_s
             "giraffe_bench", suite_config_path, base_url, model, request_model,
             inference_engine, trials,
         )
+        if maximum_mei_visual:
+            status, _ = request_json(base_url.rstrip("/") + "/mei/status", timeout=15)
+            print("Mei GiraffeBench final capacity: " + json.dumps(status, sort_keys=True))
         return rows is not None
 
     if cfg.get("benchmark_scope") == "peixinho-standin-v1":
@@ -856,6 +863,10 @@ def run_one(config_path: Path, trials: int = 1, coding_suites=None, stage="all",
     if cfg.get("giraffe_only") is True or "giraffe_budget" in cfg:
         task_spec = yaml.safe_load((REPO / "tasks/giraffe_bench.yaml").read_text())
         suite_tasks("giraffe_bench", task_spec, cfg, cfg["model"])
+    if (cfg.get("giraffe_only") is True and cfg.get("inference_engine") == "mei"
+            and cfg.get("giraffe_budget", {}).get("mode") == "maximum_verified"
+            and not cfg.get("mei_source_commit")):
+        raise ValueError("Maximum GiraffeBench on Mei requires pinned runtime provenance")
     config_hash = hashlib.sha256(config_content).hexdigest()[:12]
     if (cfg.get("resource_probe", False) or
         cfg.get("resource_monitor_policy", {}).get("admission_mode") == "capacity") and (

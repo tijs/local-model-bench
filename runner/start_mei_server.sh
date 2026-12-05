@@ -18,7 +18,7 @@ BUILD_DIR_DEFAULT="$HOME/.local/share/local-model-bench/mei-build-pinned-91fed8b
 usage() {
   cat <<'EOF'
 Usage: start_mei_server.sh --model-dir ROOT --served-model-id ID --port PORT \
-  --context-cap TOKENS [options]
+  --context-cap TOKENS|auto [options]
 
 Options:
   --prefill-step-size N     Chunked prefill window (default: unset -> Mei
@@ -99,6 +99,7 @@ CACHE_MODE=""
 MLXPRESS_POLICY=""
 KV_BITS=""
 KV_CACHE_DIR=""
+KV_SPILL_DIR=""
 MODEL_PROFILE=""
 MEMORY_LIMIT_BYTES=""
 CACHE_LIMIT_BYTES=""
@@ -141,6 +142,7 @@ while [[ $# -gt 0 ]]; do
     --mlxpress) MLXPRESS_POLICY="${2:?missing value}"; shift 2 ;;
     --kv-bits) KV_BITS="${2:?missing value}"; shift 2 ;;
     --kv-cache-dir) KV_CACHE_DIR="${2:?missing value}"; shift 2 ;;
+    --kv-spill-dir) KV_SPILL_DIR="${2:?missing value}"; shift 2 ;;
     --model-profile) MODEL_PROFILE="${2:?missing value}"; shift 2 ;;
     --memory-limit-bytes) MEMORY_LIMIT_BYTES="${2:?missing value}"; shift 2 ;;
     --cache-limit-bytes) CACHE_LIMIT_BYTES="${2:?missing value}"; shift 2 ;;
@@ -189,7 +191,7 @@ for field in MODEL_DIR SERVED_MODEL_ID PORT CONTEXT_CAP; do
   fi
 done
 [[ "$PORT" =~ ^[0-9]+$ ]] || { echo "FATAL: port must be numeric" >&2; exit 2; }
-[[ "$CONTEXT_CAP" =~ ^[0-9]+$ ]] || { echo "FATAL: context cap must be numeric" >&2; exit 2; }
+[[ "$CONTEXT_CAP" == auto || "$CONTEXT_CAP" =~ ^[0-9]+$ ]] || { echo "FATAL: context cap must be numeric or auto" >&2; exit 2; }
 
 [[ -d "$MEI_REPO" ]] || { echo "FATAL: Mei checkout missing: $MEI_REPO" >&2; exit 1; }
 [[ -f "$MEI_REPO/Package.swift" ]] || { echo "FATAL: $MEI_REPO is not a Swift package" >&2; exit 1; }
@@ -237,6 +239,7 @@ ARGS=(--model-dir "$MODEL_DIR" --served-model-id "$SERVED_MODEL_ID"
 [[ -n "$ENABLE_THINKING" ]] && ARGS+=(--enable-thinking "$ENABLE_THINKING")
 [[ -n "$KV_BITS" ]] && ARGS+=(--kv-bits "$KV_BITS")
 [[ -n "$KV_CACHE_DIR" ]] && ARGS+=(--kv-cache-dir "$KV_CACHE_DIR")
+[[ -n "$KV_SPILL_DIR" ]] && ARGS+=(--kv-spill-dir "$KV_SPILL_DIR")
 [[ -n "$MODEL_PROFILE" ]] && ARGS+=(--model-profile "$MODEL_PROFILE")
 [[ -n "$MEMORY_LIMIT_BYTES" ]] && ARGS+=(--memory-limit-bytes "$MEMORY_LIMIT_BYTES")
 [[ -n "$CACHE_LIMIT_BYTES" ]] && ARGS+=(--cache-limit-bytes "$CACHE_LIMIT_BYTES")
