@@ -37,6 +37,7 @@ Options:
   --kv-cache-dir DIR        Explicit disk prefix-cache directory. When omitted,
                             Mei's cache mode selects the tier; auto may use an
                             instance-specific temporary disk tier for hybrids.
+  --kv-spill-dir DIR        Explicit SSD directory for active request KV pages.
   --model-profile NAME   Mei model profile (Mei 0.5.0+): selects the measured
                        settings for a supported model — architecture, prefill
                        step, anchors and generation cap together.

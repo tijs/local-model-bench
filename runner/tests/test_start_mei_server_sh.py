@@ -112,6 +112,15 @@ def _dry_run(extra):
 
 
 class StartMeiServerForwardingTests(unittest.TestCase):
+    def test_auto_context_and_live_spill_directory_are_forwarded(self):
+        base, result = _dry_run(["--context-cap", "auto", "--kv-spill-dir", "/tmp/giraffe-spill"])
+        self.addCleanup(shutil.rmtree, base)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = shlex.split(result.stdout.removeprefix("mei isolated launch: "))
+        self.assertEqual(argv[argv.index("--context-cap") + 1], "auto")
+        self.assertEqual(argv[argv.index("--kv-spill-dir") + 1], "/tmp/giraffe-spill")
+        self.assertFalse((base / "runtime").exists())
+
     def test_existing_executable_skips_build_and_owns_runtime_pid(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "mei"
