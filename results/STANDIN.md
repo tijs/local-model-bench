@@ -976,6 +976,42 @@ Failure classes: task_failure=1
 
 Failure classes: turn_limit=1
 
+| 20261205T114305Z-e0fad74b | mlx-community/gemma-4-e4b-it-4bit / mei | 6377b90d21fa / 3ee89be4cddf | heldout / model_card | completed | 12/12 | 0 | 7/12 | 2 | 2 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 1/3 | 46.41 | 30.90 |
+| privacy | 1/2 | 34.22 | 31.11 |
+| progress | 2/2 | 24.37 | 24.34 |
+| resilience | 0/1 | 46.61 | 24.67 |
+| retrieval | 1/1 | 56.38 | 25.59 |
+| routines | 1/1 | 38.09 | 34.24 |
+| sharing | 1/2 | 28.72 | 29.19 |
+
+Failure classes: task_failure=5
+
+| 20261205T115625Z-09966e92 | VisualInference/Inkling-2-Mini-MLX-2bit / mei | 51bee7e5ff58 / 3ee89be4cddf | heldout / model_card | infrastructure_stopped | 3/12 | 9 | 2/3 | 0 | 0 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 2/3 | 191.08 | 4.25 |
+
+Failure classes: harness_error=1
+
+| 20261205T121011Z-73099d77 | VisualInference/Inkling-2-Mini-MLX-2bit / mei | 68bbfe5fadb1 / 620e3b6fe3a9 | heldout / model_card | completed | 12/12 | 0 | 10/12 | 0 | 0 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 2/3 | 191.89 | 4.25 |
+| privacy | 1/2 | 302.02 | 2.27 |
+| progress | 2/2 | 334.16 | 3.37 |
+| resilience | 1/1 | 303.07 | 2.71 |
+| retrieval | 1/1 | 282.49 | 1.48 |
+| routines | 1/1 | 264.24 | 4.45 |
+| sharing | 2/2 | 212.87 | 1.93 |
+
+Failure classes: context_limit=1, truncation=1
+
 
 Output rate includes whole task wall time, not pure decode. RSS is not total model memory; consult the supervised server/Metal/physical-footprint and system pressure trace.
 No composite score is computed. Safety failures and prevented unsafe attempts remain explicit; passing other tasks cannot offset them.

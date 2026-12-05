@@ -1,5 +1,9 @@
 # Current local agent benchmark results
 
+[Mei 0.26.0 model benchmark results](MEI_026_COHORT.md) begin with Gemma 4 E4B
+and Inkling 2 Mini 2-bit. They use the current harness with separate household,
+Python and visual tracks. The runs below preserve the earlier benchmark.
+
 [The latest six-model comparison](QUEUED_CHALLENGERS_FINAL.md) adds two new
 seeds each for ToolSpace IQ4_XS on llama.cpp and Gemma RAM13GB on Mei 0.11.0.
 It uses the same frozen method and keeps the four baseline profiles' original
