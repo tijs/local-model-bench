@@ -139,11 +139,36 @@ def active_suite_scope(suite):
     return "model-only-v1"
 
 
+def giraffe_budget(config):
+    settings = config.get("giraffe_budget")
+    if settings is None:
+        return None
+    if not isinstance(settings, dict) or settings.get("mode") not in ("fixed", "maximum_verified"):
+        raise ValueError("giraffe_budget.mode must be fixed or maximum_verified")
+    timeout, task_timeout = settings.get("timeout_seconds"), settings.get("task_timeout_seconds")
+    if type(timeout) is not int or type(task_timeout) is not int or not 1 <= timeout < task_timeout <= 64800:
+        raise ValueError("GiraffeBench generation and task timeouts must be increasing positive integers")
+    if settings["mode"] == "fixed":
+        limit = settings.get("max_tokens")
+    else:
+        context, prompt = config.get("context_cap"), settings.get("prompt_tokens")
+        verification = settings.get("verification")
+        if (type(context) is not int or type(prompt) is not int or not 1 <= prompt < context
+                or config.get("giraffe_reasoning_efforts") != {}
+                or not isinstance(verification, str) or not verification.strip()):
+            raise ValueError("Maximum GiraffeBench requires a verified context and measured default-effort prompt size")
+        limit = context - prompt
+    if type(limit) is not int or limit <= 0:
+        raise ValueError("GiraffeBench reply budget must be a positive integer")
+    return dict(settings, max_tokens=limit)
+
+
 def suite_tasks(suite, task_spec, config, model):
     """Resolve GiraffeBench lanes from model and backend capabilities."""
     if suite != "giraffe_bench":
         return task_spec["tasks"]
 
+    budget = giraffe_budget(config)
     levels = ("low", "medium", "high")
     model_repo = model.partition(" ")[0].partition(":")[0].rsplit("/", 1)[-1]
     muse = model_repo == "Muse-Glimmer-30B" or model_repo.startswith("Muse-Glimmer-30B-")
@@ -177,14 +202,14 @@ def suite_tasks(suite, task_spec, config, model):
     tasks = []
     for task in task_spec["tasks"]:
         if not mapping:
-            tasks.append(dict(task, effort_level="default"))
+            tasks.append(dict(task, effort_level="default", reasoning_budget=budget or task_spec))
         for level in levels:
             if level in mapping:
                 tasks.append(dict(
                     task, id=f"{task['id']}-{level}", effort_level=level,
                     reasoning_effort=mapping[level],
                     reasoning_control="system_prompt" if muse else "reasoning_effort",
-                    reasoning_budget=task_spec["reasoning_budget"],
+                    reasoning_budget=budget or task_spec["reasoning_budget"],
                 ))
     return tasks
 
@@ -607,7 +632,14 @@ def main(*, _allow_archived_suites=False):
                             run_stderr.strip()[-1000:] or "run_prompt.py produced no parseable output"
                         )
                     elif visual_task:
-                        if parsed.get("error"):
+                        error = parsed.get("error")
+                        expected_prompt = budget.get("prompt_tokens") if budget.get("mode") == "maximum_verified" else None
+                        if error and not parsed.get("prompt_tokens") and "HTTP Error 503:" in error:
+                            passed, harness_crashed, grade_output = False, True, str(error)
+                        elif not error and expected_prompt is not None and parsed.get("prompt_tokens") != expected_prompt:
+                            passed, harness_crashed = False, True
+                            grade_output = f"Prompt token count differs from the verified budget ({expected_prompt})"
+                        elif error:
                             passed, grade_output = False, str(parsed["error"])
                         else:
                             render_command = [
@@ -763,6 +795,7 @@ def main(*, _allow_archived_suites=False):
                     reasoning_control=effort_control,
                     reasoning_tokens=parsed.get("reasoning_tokens"),
                     max_tokens=budget["max_tokens"],
+                    reply_budget_mode=budget.get("mode", "fixed" if effort is None else "reasoning_effort"),
                     task_timeout_seconds=trial_timeout,
                 )
             if visual is not None:
