@@ -206,7 +206,7 @@ def default_deadline(cfg: dict[str, Any], trials: int) -> int:
 
 
 def supervise(config: Path, output: Path, deadline: int | None = None, trials: int = 1) -> int:
-    cfg, content = committed_config(config)
+    cfg, content = committed_config(config, allow_giraffe_only=True)
     source_revision = git_sha()
     if not re.fullmatch("[0-9a-f]{12,40}", source_revision):
         raise ValueError(

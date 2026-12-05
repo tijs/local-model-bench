@@ -69,7 +69,9 @@ def append_row(path: Path, row: Json) -> None:
         fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
-def committed_config(path: Path, source: Path | None = None) -> tuple[Json, bytes]:
+def committed_config(
+    path: Path, source: Path | None = None, *, allow_giraffe_only: bool = False
+) -> tuple[Json, bytes]:
     source = (source or path).resolve()
     relative = source.relative_to(REPO.resolve())
     result = subprocess.run(
@@ -84,7 +86,13 @@ def committed_config(path: Path, source: Path | None = None) -> tuple[Json, byte
             "stand-in runs require the exact config bytes committed at HEAD"
         )
     cfg = yaml.safe_load(content)
-    if not isinstance(cfg, dict) or cfg.get("benchmark_scope") != SCOPE:
+    if not isinstance(cfg, dict):
+        raise ValueError(f"config benchmark_scope must be {SCOPE}")
+    model_only_visual = (
+        allow_giraffe_only and cfg.get("benchmark_scope") == "model-only-v1"
+        and cfg.get("giraffe_only") is True
+    )
+    if cfg.get("benchmark_scope") != SCOPE and not model_only_visual:
         raise ValueError(f"config benchmark_scope must be {SCOPE}")
     return cfg, content
 
