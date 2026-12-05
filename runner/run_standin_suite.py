@@ -15,6 +15,7 @@ from collections.abc import Callable
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 
 import yaml
 from bench_common import REPO, git_sha, supervision_id
@@ -228,6 +229,19 @@ def conversation(
         except StreamStall as exc:
             if exc.phase == "turn_total" and time.monotonic() >= deadline:
                 raise EpisodeFailure("task_timeout") from exc
+            raise
+        except HTTPError as exc:
+            if exc.code != 400:
+                raise
+            try:
+                with exc:
+                    payload = json.loads(exc.read(4096))
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                raise exc
+            error = payload.get("error") if isinstance(payload, dict) else None
+            if isinstance(error, dict) and error.get("code") == "context_length_exceeded":
+                trace["context_rejection"] = error
+                raise EpisodeFailure("context_length_exceeded") from exc
             raise
         if not isinstance(response, dict):
             raise EpisodeFailure("malformed_response")
@@ -466,6 +480,7 @@ def run_task(
             "token_limit": "truncation",
             "turn_limit": "turn_limit",
             "task_timeout": "task_budget",
+            "context_length_exceeded": "context_limit",
         }.get(
             error, "protocol_error" if error.startswith("malformed") else "task_failure"
         )

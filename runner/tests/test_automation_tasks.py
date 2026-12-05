@@ -5,8 +5,10 @@ import sys
 import tempfile
 import time
 import unittest
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_standin_suite as household
@@ -138,6 +140,29 @@ class AutomationTaskTests(unittest.TestCase):
                 )
             if budget:
                 self.assertEqual(str(caught.exception), "task_timeout")
+
+    def test_context_limit_is_a_task_failure_for_both_tracks(self):
+        for status, code, classification in [
+            (400, "context_length_exceeded", "context_limit"),
+            (400, "unknown_option", "harness_error"),
+            (503, "context_length_exceeded", "harness_error"),
+        ]:
+            with self.subTest(status=status, code=code):
+                reply = {"error": {"code": code, "message": "fixture"}}
+
+                def client(*args, **kwargs):
+                    body = BytesIO(json.dumps(reply).encode())
+                    raise HTTPError("http://fixture", status, "fixture", {}, body)
+
+                automation = run_task(tasks()[0], "development", client, "unused", "test", {})
+                standin = household.run_task(
+                    cases("development")[0], client, "unused", "test", {}
+                )
+                self.assertEqual(automation["failure_class"], classification)
+                self.assertEqual(standin["failure_class"], classification)
+                if classification == "context_limit":
+                    self.assertEqual(automation["context_rejection"], reply["error"])
+                    self.assertEqual(standin["context_rejection"], reply["error"])
 
     def test_oracles_have_independently_asserted_edge_outputs(self):
         g = grader_module()

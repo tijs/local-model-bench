@@ -278,6 +278,7 @@ def run_task(
             "token_limit": "truncation",
             "turn_limit": "turn_limit",
             "task_timeout": "task_budget",
+            "context_length_exceeded": "context_limit",
         }.get(error, "protocol_error")
     except StreamStall as exc:
         error = str(exc)
