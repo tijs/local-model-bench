@@ -23,6 +23,7 @@ from kapitsa_provenance import verify_kapitsa_runtime
 from llama_provenance import verify_llama_runtime
 from mei_provenance import verify_mei_runtime
 from run_prompt import (
+    BackendStreamError,
     StreamStall,
     call_backend_streaming,
     normalize_generation_overrides,
@@ -229,6 +230,17 @@ def conversation(
         except StreamStall as exc:
             if exc.phase == "turn_total" and time.monotonic() >= deadline:
                 raise EpisodeFailure("task_timeout") from exc
+            raise
+        except BackendStreamError as exc:
+            error = exc.error
+            if (
+                isinstance(error, dict)
+                and error.get("code") == "stream_error"
+                and error.get("type") == "invalid_request_error"
+                and error.get("message") == "generation failed: model emitted a malformed tool-call envelope"
+            ):
+                trace["tool_protocol_rejection"] = error
+                raise EpisodeFailure("malformed_tool_envelope") from exc
             raise
         except HTTPError as exc:
             if exc.code != 400:

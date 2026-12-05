@@ -265,6 +265,12 @@ class InitialNoResponse(Exception):
         super().__init__(str(cause))
 
 
+class BackendStreamError(OSError):
+    def __init__(self, error):
+        self.error = error
+        super().__init__("backend returned an error event during streaming")
+
+
 class StreamStall(Exception):
     """One HTTP turn ran out of one of its liveness/total budgets.
 
@@ -645,7 +651,7 @@ def call_backend_streaming(base_url, model, messages, tools, temperature, timeou
                 if not isinstance(chunk, dict):
                     raise ValueError("malformed backend SSE event")
                 if chunk.get("error") is not None:
-                    raise OSError("backend returned an error event during streaming")
+                    raise BackendStreamError(chunk["error"])
                 if chunk.get("usage"):
                     usage = chunk["usage"]
                 # llama-server reports its OWN prefill/decode split in a

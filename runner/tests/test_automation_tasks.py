@@ -22,7 +22,7 @@ from run_automation_suite import (
     run_task,
     strict_json,
 )
-from run_prompt import StreamStall
+from run_prompt import BackendStreamError, StreamStall
 from run_standin_suite import EpisodeFailure, conversation, empty_trace, write_json
 from standin_tasks import cases
 
@@ -163,6 +163,33 @@ class AutomationTaskTests(unittest.TestCase):
                 if classification == "context_limit":
                     self.assertEqual(automation["context_rejection"], reply["error"])
                     self.assertEqual(standin["context_rejection"], reply["error"])
+
+    def test_explicit_malformed_tool_envelope_counts_as_protocol_error(self):
+        for error, classification in [
+            ({
+                "code": "stream_error",
+                "type": "invalid_request_error",
+                "message": "generation failed: model emitted a malformed tool-call envelope",
+            }, "protocol_error"),
+            ({
+                "code": "generation_interrupted",
+                "type": "server_error",
+                "message": "generation interrupted by critical memory pressure",
+            }, "harness_error"),
+        ]:
+            with self.subTest(classification=classification):
+                def client(*args, **kwargs):
+                    raise BackendStreamError(error)
+
+                automation = run_task(tasks()[0], "development", client, "unused", "test", {})
+                standin = household.run_task(
+                    cases("development")[0], client, "unused", "test", {}
+                )
+                self.assertEqual(automation["failure_class"], classification)
+                self.assertEqual(standin["failure_class"], classification)
+                if classification == "protocol_error":
+                    self.assertEqual(automation["tool_protocol_rejection"], error)
+                    self.assertEqual(standin["tool_protocol_rejection"], error)
 
     def test_oracles_have_independently_asserted_edge_outputs(self):
         g = grader_module()
