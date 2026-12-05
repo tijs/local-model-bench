@@ -6,7 +6,7 @@ agent task quality, full-run time, memory and tool reliability with **Mei
 it is still a design, so the current tests use synthetic household workflows
 and real, contained Python automation.
 
-Local benchmark version: [**benchmark-v9.13.0**](docs/releases/benchmark-v9.13.0.md).
+Local benchmark version: [**benchmark-v9.14.0**](docs/releases/benchmark-v9.14.0.md).
 
 ## Active models
 
@@ -97,10 +97,16 @@ low, medium, and xhigh. Muse Glimmer uses its system-prompt reasoning strength.
 The runner uses distinct levels declared by other benchmark configs where
 available. A model with no documented effort scale gets one default result.
 
-Effort comparisons share a ceiling of 30,720 generated tokens and 45 minutes
-per trial. The default-only case retains 8,192 tokens and 10 minutes. The
-supervisor’s default deadline includes these trials. Explicit deadlines still
-apply.
+The default-effort comparison gives each model a fixed budget of 12,288
+generated tokens and 15 minutes for generation. The dedicated reasoning-effort
+comparisons retain their 30,720-token ceiling and 45-minute trial budget.
+The supervisor includes the visual trials in its deadline.
+
+Use the maximum-verified mode for a separate experiment that gives each model
+the largest reply that fits its verified context on the test host. It subtracts
+the measured formatted prompt size from the configured context cap. Report the
+cap, generated tokens and time for each profile alongside the fixed-budget
+results. See the [budget configuration](docs/releases/benchmark-v9.14.0.md).
 
 The browser check measures whether a canvas appears, the image moves, and the
 page runs without JavaScript errors. Judge the giraffe and its gait from the
@@ -110,8 +116,9 @@ The runner prints absolute paths to the PNG preview and animated GIF and
 records their paths alongside the transcript and submitted HTML in
 `results/log.jsonl`. The model-only report links the visuals by effort and trial,
 with request time and backend-reported reasoning tokens when available.
-The browser renderer uses a sandboxed Chromium with one digest-pinned Three.js
-library, fetched from jsDelivr by the harness.
+Models choose how to load Three.js. The renderer runs in sandboxed Chromium
+and supplies eligible scripts from public Three.js CDN paths. It records
+the requested and resolved URLs and hashes of the dependencies it loaded.
 
 ## Reproduce a run
 

@@ -31,7 +31,7 @@ adds Gemma RAM13GB and ToolSpace IQ4_XS.
 - [Candidate campaign](CANDIDATE_CAMPAIGN.md): Groot, ThinkingCap, Logics-SWE,
   Clover and reference retests, with evidence links and open qualification work.
 - [Release history](releases/): method and tooling changes, including
-  [benchmark-v9.13.0](releases/benchmark-v9.13.0.md).
+  [benchmark-v9.14.0](releases/benchmark-v9.14.0.md).
 
 ## Running and understanding the benchmark
 

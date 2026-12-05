@@ -736,6 +736,12 @@ def _run_one_impl(config_path: Path, cfg, config_hash, trials: int = 1, coding_s
     if cfg.get("inference_engine") == "mei" and cfg.get("mei_source_commit"):
         identity = verify_mei_runtime(cfg, base_url=base_url)
         print("Mei runtime provenance: " + json.dumps(identity, sort_keys=True))
+        if cfg.get("giraffe_budget", {}).get("mode") == "maximum_verified":
+            from probe_mei import request_json
+            status, _ = request_json(base_url.rstrip("/") + "/mei/status", timeout=15)
+            if status.get("contextCap") != cfg["context_cap"]:
+                raise ValueError("Mei did not report the verified GiraffeBench context cap")
+            print("Mei GiraffeBench capacity: " + json.dumps(status, sort_keys=True))
 
     if cfg.get("inference_engine") == "kapitsa-metal":
         print("Kapitsa runtime provenance: " + json.dumps(verify_kapitsa_runtime(cfg, base_url=base_url), sort_keys=True))
@@ -847,6 +853,9 @@ def run_one(config_path: Path, trials: int = 1, coding_suites=None, stage="all",
     if admitted is not None and hashlib.sha256(config_content).hexdigest() != admitted:
         raise ValueError('config bytes changed after resource admission')
     cfg = yaml.safe_load(config_content)
+    if cfg.get("giraffe_only") is True or "giraffe_budget" in cfg:
+        task_spec = yaml.safe_load((REPO / "tasks/giraffe_bench.yaml").read_text())
+        suite_tasks("giraffe_bench", task_spec, cfg, cfg["model"])
     config_hash = hashlib.sha256(config_content).hexdigest()[:12]
     if (cfg.get("resource_probe", False) or
         cfg.get("resource_monitor_policy", {}).get("admission_mode") == "capacity") and (
