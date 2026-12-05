@@ -64,5 +64,11 @@ Each submitted script is checked on visible and unseen fixture variants. Shared 
 | 20261107T181043Z-fc378a87 | baa-ai/Gemma-4-26B-A4B-it-RAM-13GB-MLX / mei | fda091497ff3 / 15738bed5ae2 | heldout / model_card | completed | 3/3 | 1 | 0 | 548.87 |
 | 20261205T115056Z-5059aee1 | mlx-community/gemma-4-e4b-it-4bit / mei | 6377b90d21fa / 3ee89be4cddf | heldout / model_card | completed | 3/3 | 1 | 0 | 205.22 |
 | 20261205T130320Z-1211f61d | VisualInference/Inkling-2-Mini-MLX-2bit / mei | 68bbfe5fadb1 / 620e3b6fe3a9 | heldout / model_card | infrastructure_stopped (incomplete/unusable) | 3/3 | 1 | 0 | 786.27 |
+| 20261205T133738Z-24dfd8bf | Tostibrown/Groot-19B-A3B-261023-rco-role-4.5bpw-textonly / mei | 9d4fc4ed97dd / 60471944bcbe | heldout / model_card | completed | 3/3 | 3 | 0 | 199.63 |
+| 20261205T135513Z-b4acf180 | Tostibrown/Qwen3.6-35B-A3B-4bit-textonly / mei | bb2c25b6aa38 / 60471944bcbe | heldout / model_card | completed | 3/3 | 2 | 0 | 166.01 |
+| 20261205T141736Z-6597c606 | Tostibrown/Ornith-1.5-35B-A3B-MLX-4bit-aligned / mei | 7168d691049b / 4098dec89aae | heldout / model_card | completed | 3/3 | 2 | 0 | 218.57 |
+| 20261205T145716Z-92044491 | nativ-community/Inkling-2-Mini-nvfp4 / mei | ba575e6cc89b / 4098dec89aae | heldout / model_card | completed | 3/3 | 3 | 0 | 493.66 |
+| 20261205T154323Z-08aff46d | Tostibrown/Inkling-2-Mini-Mei-Vocab-Q4 / mei | e4fd4042b2cb / 4098dec89aae | heldout / model_card | completed | 3/3 | 3 | 0 | 401.11 |
+| 20261205T161653Z-8bbc618a | mlx-community/Qwen3.6-35B-A3B-4bit / mei | d3a80cfed71f / 4098dec89aae | heldout / model_card | completed | 3/3 | 3 | 0 | 97.60 |
 
 Scores require matching task/tool/validator and release identities. Partial runs are never a complete-model score.

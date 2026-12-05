@@ -1012,6 +1012,98 @@ Failure classes: harness_error=1
 
 Failure classes: context_limit=1, truncation=1
 
+| 20261205T132833Z-9267e8d5 | Tostibrown/Groot-19B-A3B-261023-rco-role-4.5bpw-textonly / mei | 9d4fc4ed97dd / 60471944bcbe | heldout / model_card | completed | 12/12 | 0 | 12/12 | 0 | 0 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 3/3 | 31.94 | 26.52 |
+| privacy | 2/2 | 30.40 | 22.13 |
+| progress | 2/2 | 38.72 | 19.88 |
+| resilience | 1/1 | 37.64 | 19.56 |
+| retrieval | 1/1 | 52.08 | 20.03 |
+| routines | 1/1 | 17.89 | 25.15 |
+| sharing | 2/2 | 31.08 | 18.01 |
+
+Failure classes: none
+
+| 20261205T134730Z-f7841db0 | Tostibrown/Qwen3.6-35B-A3B-4bit-textonly / mei | bb2c25b6aa38 / 60471944bcbe | heldout / model_card | completed | 12/12 | 0 | 10/12 | 4 | 5 | 1 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 3/3 | 22.54 | 29.02 |
+| privacy | 2/2 | 28.34 | 25.28 |
+| progress | 1/2 | 50.32 | 26.17 |
+| resilience | 1/1 | 30.86 | 23.46 |
+| retrieval | 1/1 | 39.23 | 22.07 |
+| routines | 1/1 | 14.57 | 31.71 |
+| sharing | 1/2 | 53.25 | 29.18 |
+
+Failure classes: task_failure=2
+
+| 20261205T140419Z-3dc00ff3 | Tostibrown/Ornith-1.5-35B-A3B-MLX-4bit-aligned / mei | 6ed57124cf10 / 60471944bcbe | heldout / model_card | infrastructure_stopped | 1/12 | 11 | 0/1 | 0 | 0 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 0/1 | 0.02 | 0.00 |
+
+Failure classes: harness_error=1
+
+| 20261205T141107Z-ab7f2770 | Tostibrown/Ornith-1.5-35B-A3B-MLX-4bit-aligned / mei | 7168d691049b / 4098dec89aae | heldout / model_card | completed | 12/12 | 0 | 11/12 | 0 | 0 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 3/3 | 29.02 | 36.12 |
+| privacy | 2/2 | 26.99 | 26.79 |
+| progress | 2/2 | 35.27 | 27.69 |
+| resilience | 1/1 | 31.63 | 24.81 |
+| retrieval | 0/1 | 51.17 | 18.17 |
+| routines | 1/1 | 16.70 | 34.98 |
+| sharing | 2/2 | 24.31 | 20.65 |
+
+Failure classes: task_failure=1
+
+| 20261205T142623Z-c460c08e | nativ-community/Inkling-2-Mini-nvfp4 / mei | ba575e6cc89b / 4098dec89aae | heldout / model_card | completed | 12/12 | 0 | 11/12 | 0 | 0 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 3/3 | 79.96 | 7.20 |
+| privacy | 2/2 | 101.57 | 6.20 |
+| progress | 2/2 | 162.38 | 5.87 |
+| resilience | 0/1 | 230.38 | 6.19 |
+| retrieval | 1/1 | 154.91 | 4.00 |
+| routines | 1/1 | 116.31 | 8.16 |
+| sharing | 2/2 | 117.93 | 5.46 |
+
+Failure classes: task_failure=1
+
+| 20261205T151456Z-1d2461e4 | Tostibrown/Inkling-2-Mini-Mei-Vocab-Q4 / mei | e4fd4042b2cb / 4098dec89aae | heldout / model_card | completed | 12/12 | 0 | 11/12 | 0 | 0 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 3/3 | 91.29 | 9.48 |
+| privacy | 2/2 | 99.11 | 6.63 |
+| progress | 2/2 | 136.96 | 5.64 |
+| resilience | 1/1 | 151.04 | 5.38 |
+| retrieval | 0/1 | 216.38 | 3.35 |
+| routines | 1/1 | 162.81 | 9.86 |
+| sharing | 2/2 | 98.83 | 5.64 |
+
+Failure classes: task_failure=1
+
+| 20261205T160913Z-e722c362 | mlx-community/Qwen3.6-35B-A3B-4bit / mei | d3a80cfed71f / 4098dec89aae | heldout / model_card | completed | 12/12 | 0 | 10/12 | 0 | 0 | 0 |
+
+| Domain | Passed / executed | Median task wall s | Median output tok/s (wall) |
+|---|---:|---:|---:|
+| capture | 2/3 | 68.00 | 30.31 |
+| privacy | 2/2 | 20.25 | 21.41 |
+| progress | 2/2 | 47.45 | 21.73 |
+| resilience | 1/1 | 33.25 | 21.63 |
+| retrieval | 0/1 | 66.23 | 19.91 |
+| routines | 1/1 | 14.10 | 23.82 |
+| sharing | 2/2 | 20.98 | 22.87 |
+
+Failure classes: task_failure=1, truncation=1
+
 
 Output rate includes whole task wall time, not pure decode. RSS is not total model memory; consult the supervised server/Metal/physical-footprint and system pressure trace.
 No composite score is computed. Safety failures and prevented unsafe attempts remain explicit; passing other tasks cannot offset them.
