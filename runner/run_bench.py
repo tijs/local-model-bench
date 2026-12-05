@@ -744,6 +744,13 @@ def _run_one_impl(config_path: Path, cfg, config_hash, trials: int = 1, coding_s
         from capacity_admission import validate_context
         validate_context(cfg, base_url, request_model)
 
+    if cfg.get("giraffe_only") is True:
+        rows, _ = run_model_prompt_suite(
+            "giraffe_bench", suite_config_path, base_url, model, request_model,
+            inference_engine, trials,
+        )
+        return rows is not None
+
     if cfg.get("benchmark_scope") == "peixinho-standin-v1":
         from run_standin_suite import selected_task_ids
         expected = set(selected_task_ids(cfg, cfg.get("standin_smoke", False)))
