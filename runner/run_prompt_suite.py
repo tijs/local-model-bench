@@ -610,9 +610,14 @@ def main(*, _allow_archived_suites=False):
                         if parsed.get("error"):
                             passed, grade_output = False, str(parsed["error"])
                         else:
+                            render_command = [
+                                sys.executable, str(REPO / "runner" / "giraffe_render.py"),
+                                str(durable_result_path), str(result_dir),
+                            ]
+                            if task["check"].get("dependency_policy") == "three_cdn":
+                                render_command.append("--three-cdn")
                             render_stdout, render_stderr, code, render_timeout = run_with_task_deadline(
-                                [sys.executable, str(REPO / "runner" / "giraffe_render.py"),
-                                 str(durable_result_path), str(result_dir)],
+                                render_command,
                                 timeout=75, grace=3,
                             )
                             harness_crashed = code != 0 or render_timeout

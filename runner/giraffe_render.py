@@ -7,7 +7,9 @@ import json
 import re
 import sys
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener, urlopen
 
 from PIL import Image, ImageChops
 from playwright.sync_api import Error, sync_playwright
@@ -21,6 +23,31 @@ CSP = (
     "style-src 'unsafe-inline'; img-src data: blob:; "
     "sandbox allow-scripts; base-uri 'none'; form-action 'none'"
 )
+CDN_HOSTS = ("cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com")
+THREE_VERSION = r"(?:\d+\.\d+\.\d+|latest)"
+PACKAGE_SCRIPT = r"(?:build/three(?:\.(?:core|module|webgpu|tsl))?(?:\.min)?\.js|examples/jsm/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\.js)"
+ASSET_LIMIT = 4 << 20
+MAX_DEPENDENCIES = 12
+
+
+def three_cdn_url(url):
+    source = urlsplit(url)
+    if source.scheme != "https" or source.query or source.fragment:
+        return False
+    if source.netloc == "cdn.jsdelivr.net":
+        return re.fullmatch(rf"/npm/three(?:@{THREE_VERSION})?/{PACKAGE_SCRIPT}", source.path) is not None
+    if source.netloc == "unpkg.com":
+        return re.fullmatch(rf"/three(?:@{THREE_VERSION})?/{PACKAGE_SCRIPT}", source.path) is not None
+    if source.netloc == "cdnjs.cloudflare.com":
+        return re.fullmatch(r"/ajax/libs/three\.js/(?:r\d+|\d+\.\d+\.\d+)/three(?:\.min)?\.js", source.path) is not None
+    return False
+
+
+class ThreeCDNRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not three_cdn_url(newurl):
+            raise HTTPError(req.full_url, code, "Three.js CDN redirect rejected", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def extract_html(text):
@@ -36,13 +63,22 @@ def extract_html(text):
     return source
 
 
-def render(source, output):
-    # Fetch only the fixed library from the host. The browser receives its
-    # verified bytes via interception and can never reach the model server.
-    with urlopen(THREE_URL, timeout=15) as response:
-        three = response.read(1024 * 1024)
-    if hashlib.sha256(three).hexdigest() != THREE_SHA256:
-        raise RuntimeError("pinned Three.js digest mismatch")
+def render(source, output, *, allow_three_cdn=False):
+    # The browser receives dependencies via interception. Fetches from the host
+    # are restricted to Three.js scripts on known public CDN paths.
+    dependencies = {}
+    blocked = {}
+    asset_bytes = {}
+    policy = CSP
+    if allow_three_cdn:
+        opener = build_opener(ThreeCDNRedirects())
+        policy = CSP.replace(THREE_URL, " ".join(f"https://{host}" for host in CDN_HOSTS))
+    else:
+        with urlopen(THREE_URL, timeout=15) as response:
+            three = response.read(1024 * 1024)
+        if hashlib.sha256(three).hexdigest() != THREE_SHA256:
+            raise RuntimeError("pinned Three.js digest mismatch")
+        asset_bytes[THREE_URL] = three
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(
@@ -57,22 +93,51 @@ def render(source, output):
             context.route_web_socket("**/*", lambda socket: socket.close())
 
             def route_request(route):
+                url = route.request.url
                 if (
-                    route.request.url == PAGE_URL
+                    url == PAGE_URL
                     and route.request.is_navigation_request()
                 ):
                     route.fulfill(
                         body=source,
                         content_type="text/html",
-                        headers={"content-security-policy": CSP},
+                        headers={"content-security-policy": policy},
                     )
-                elif (
-                    route.request.url == THREE_URL
-                    and route.request.resource_type == "script"
-                ):
-                    route.fulfill(body=three, content_type="text/javascript")
-                else:
+                    return
+                if route.request.resource_type != "script" or route.request.method != "GET":
                     route.abort()
+                    return
+                if allow_three_cdn and url not in asset_bytes:
+                    if url in blocked:
+                        route.abort()
+                        return
+                    if not three_cdn_url(url) or len(dependencies) + len(blocked) >= MAX_DEPENDENCIES:
+                        if len(blocked) < MAX_DEPENDENCIES:
+                            blocked[url] = "Outside the permitted Three.js CDN paths or dependency limit"
+                        route.abort()
+                        return
+                    try:
+                        with opener.open(url, timeout=4) as response:
+                            data = response.read(ASSET_LIMIT + 1)
+                            resolved = response.geturl()
+                        if len(data) > ASSET_LIMIT:
+                            raise ValueError("Three.js asset exceeded the size limit")
+                    except (OSError, ValueError) as exc:
+                        blocked[url] = str(exc)[:300]
+                        route.abort()
+                        return
+                    asset_bytes[url] = data
+                    dependencies[url] = {
+                        "resolved_url": resolved,
+                        "sha256": hashlib.sha256(data).hexdigest(),
+                    }
+                if url not in asset_bytes:
+                    route.abort()
+                    return
+                route.fulfill(
+                    body=asset_bytes[url], content_type="text/javascript",
+                    headers={"access-control-allow-origin": "*"},
+                )
 
             context.route("**/*", route_request)
             errors = []
@@ -126,7 +191,10 @@ def render(source, output):
         "frames": len(frames),
         "page_errors": errors,
         "chromium_version": engine_version,
-        "three_sha256": THREE_SHA256,
+        **(
+            {"three_dependencies": dependencies, "blocked_dependencies": blocked}
+            if allow_three_cdn else {"three_sha256": THREE_SHA256}
+        ),
     }
 
 
@@ -142,7 +210,7 @@ def main():
         )
         return
     (output / "index.html").write_text(source, encoding="utf-8")
-    print(json.dumps(render(source, output)))
+    print(json.dumps(render(source, output, allow_three_cdn="--three-cdn" in sys.argv[3:])))
 
 
 if __name__ == "__main__":
