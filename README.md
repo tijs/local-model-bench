@@ -6,7 +6,7 @@ agent task quality, full-run time, memory and tool reliability with **Mei
 it is still a design, so the current tests use synthetic household workflows
 and real, contained Python automation.
 
-Local benchmark version: [**benchmark-v9.14.0**](docs/releases/benchmark-v9.14.0.md).
+Local benchmark version: [**benchmark-v9.15.0**](docs/releases/benchmark-v9.15.0.md).
 
 ## Active models
 
@@ -90,23 +90,16 @@ application acceptance.
 
 ## GiraffeBench
 
-Full managed runs also ask the model to produce a walking giraffe as a single
-Three.js HTML file. This one-shot adaptation of [GiraffeBench](https://keno303.github.io/giraffebench/index.html)
-uses a fresh completion for each supported effort level. Qwen 3.8 27B uses
-low, medium, and xhigh. Muse Glimmer uses its system-prompt reasoning strength.
-The runner uses distinct levels declared by other benchmark configs where
-available. A model with no documented effort scale gets one default result.
+This one-shot adaptation of [GiraffeBench](https://keno303.github.io/giraffebench/index.html)
+asks the model to produce a walking giraffe as a single Three.js HTML file.
+Each trial uses the model's default reasoning effort and the largest reply
+that fits its verified context on the test host. The runner subtracts the
+measured formatted prompt size from the configured context cap.
 
-The default-effort comparison gives each model a fixed budget of 12,288
-generated tokens and 15 minutes for generation. The dedicated reasoning-effort
-comparisons retain their 30,720-token ceiling and 45-minute trial budget.
-The supervisor includes the visual trials in its deadline.
-
-Use the maximum-verified mode for a separate experiment that gives each model
-the largest reply that fits its verified context on the test host. It subtracts
-the measured formatted prompt size from the configured context cap. Report the
-cap, generated tokens and time for each profile alongside the fixed-budget
-results. See the [budget configuration](docs/releases/benchmark-v9.14.0.md).
+GiraffeBench runs for profiles that declare a verified maximum. For standalone
+visual trials, run a qualified profile through the resource supervisor.
+See the [maximum-budget configuration](docs/releases/benchmark-v9.15.0.md)
+and [results for all eight Mei 0.26.0 profiles](results/MEI_026_GIRAFFE_BUDGETS.md).
 
 The browser check measures whether a canvas appears, the image moves, and the
 page runs without JavaScript errors. Judge the giraffe and its gait from the

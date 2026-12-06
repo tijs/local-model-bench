@@ -25,7 +25,8 @@ actual runtime settings, `standin_partition: development` or `heldout`, and opti
 literal `standin_smoke: true` for four tasks instead of twelve. Commit exact config
 bytes before execution. No prior config/result is relabelled. The stand-in runner
 writes `results/standin/` and `results/STANDIN.md`. The managed
-`run_bench.py` command also runs GiraffeBench and records its visual results.
+`run_bench.py` command also records GiraffeBench results for profiles with a
+verified maximum reply budget.
 See the [stand-in guide](../docs/PEIXINHO_STANDIN.md).
 
 ## Model storage
@@ -50,8 +51,9 @@ benchmark Mac preserve the original paths in older profiles.
 
 # Secondary model-only configs
 
-Full `model-only-v1` runs use `sanity`, `model_tools`, and `giraffe_bench`
-over the model's HTTP endpoint. The `peixinho-standin-v1` scope above runs the separate synthetic
+Full `model-only-v1` runs use `sanity` and `model_tools` over the model's HTTP
+endpoint. Profiles with a verified maximum also run `giraffe_bench`.
+The `peixinho-standin-v1` scope above runs the separate synthetic
 workflow suite. Hermes profile, CLI and broad coding-agent stages are retired.
 No Peixinho app tests exist: that application is still a design.
 
@@ -568,22 +570,14 @@ resolved metadata. It is distinct from the legacy runner CLI `--seed` server
 flag. No seed means no new field on the wire. Statistical independence and
 cross-runtime numerical parity are not implied.
 
-### GiraffeBench reasoning levels
+### GiraffeBench verified maximum
 
-GiraffeBench uses the documented effort scales for Qwen 3.8 27B and
-Muse Glimmer 30B. For other models it can infer a scale from distinct
-`low`, `medium`, `high`, or `xhigh` values already declared in
-`generation_profiles`. A single legacy profile value does not establish
-a scale. Use the following optional field to declare the exact supported
-values for the pinned runtime:
+Declare `giraffe_budget.mode: maximum_verified` to run a trial at the
+model's default reasoning effort. Record the verified combined context in
+`context_cap`, the measured formatted prompt length in `prompt_tokens`,
+and the qualification evidence in `verification`. The two timeout fields
+belong under `giraffe_budget`.
 
-```yaml
-giraffe_reasoning_efforts:
-  low: low
-  medium: medium
-  high: xhigh
-```
-
-Omit unsupported levels. An empty mapping explicitly selects a single
-default-mode trial. The runner keeps the prompt and sampling fixed across
-efforts, with the model-specific system setting used for Muse Glimmer.
+The [eight Mei profiles](mei-026-giraffe-max/) are examples for the qualified
+32 GiB M1 Max. Select a visual-only profile explicitly with the supervisor.
+The [release notes](../docs/releases/benchmark-v9.15.0.md) show the command.

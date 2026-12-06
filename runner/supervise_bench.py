@@ -19,12 +19,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from bench_common import REPO, git_sha
 from capacity_admission import capacity_fits, capacity_plan
 from owned_process import OwnedSession
-from run_prompt_suite import suite_tasks
+from run_prompt_suite import giraffe_budget
 from run_standin_suite import committed_config, write_json
 
 
@@ -192,21 +190,20 @@ def observed_run_ids(identifier: str, config_hash: str) -> dict[str, list[str]]:
 
 def default_deadline(cfg: dict[str, Any], trials: int) -> int:
     base = 7200
-    model = cfg.get("model")
-    if not model or cfg.get("resource_probe") or cfg.get("orchestration", {}).get("viable") == "sanity_only":
+    if cfg.get("resource_probe"):
+        return 3600 if capacity_plan(cfg) is not None else 900
+    budget = giraffe_budget(cfg)
+    if budget is None or cfg.get("orchestration", {}).get("viable") == "sanity_only":
         return base
-    spec = yaml.safe_load((REPO / "tasks/giraffe_bench.yaml").read_text())
-    tasks = suite_tasks("giraffe_bench", spec, cfg, model)
-    # Preserve the original budget for all preceding suites. Each visual
-    # trial also gets the capture subprocess's 75s deadline and kill grace.
-    visual_budget = sum(
-        task.get("reasoning_budget", spec)["task_timeout_seconds"] + 100 for task in tasks
-    )
+    # Allow for the capture subprocess's 75s deadline and kill grace.
+    visual_budget = budget["task_timeout_seconds"] + 100
     return min(86400, base + visual_budget * trials)
 
 
 def supervise(config: Path, output: Path, deadline: int | None = None, trials: int = 1) -> int:
     cfg, content = committed_config(config, allow_giraffe_only=True)
+    if cfg.get("giraffe_only") is True and giraffe_budget(cfg) is None:
+        raise ValueError("GiraffeBench requires a profile with a verified maximum reply budget")
     source_revision = git_sha()
     if not re.fullmatch("[0-9a-f]{12,40}", source_revision):
         raise ValueError(

@@ -265,8 +265,6 @@ class AutomationIntegrationTests(unittest.TestCase):
                         if "run_standin_suite.py" in str(command)
                         else TASK_IDS
                         if "run_automation_suite.py" in str(command)
-                        else ("walking-giraffe",)
-                        if "giraffe_bench" in command
                         else None
                     )
                     if selected is not None:
@@ -297,7 +295,7 @@ class AutomationIntegrationTests(unittest.TestCase):
                 self.assertTrue(
                     any("run_automation_suite.py" in str(c) for c in commands)
                 )
-                self.assertEqual(any("giraffe_bench" in c for c in commands), not missing)
+                self.assertFalse(any("giraffe_bench" in c for c in commands))
                 self.assertTrue(any("stop_mei_server.sh" in str(c) for c in commands))
                 self.assertFalse(any("hermes" in str(c).lower() for c in commands))
 

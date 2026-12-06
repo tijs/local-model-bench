@@ -33,7 +33,7 @@ from kapitsa_provenance import acquire_gpu_lock, verify_kapitsa_runtime
 from llama_provenance import verify_llama_runtime
 from mei_provenance import verify_mei_runtime
 from owned_process import OwnedSession
-from run_prompt_suite import MODEL_ONLY_SUITES, suite_tasks
+from run_prompt_suite import MODEL_ONLY_SUITES, giraffe_budget
 
 REPO = Path(__file__).resolve().parent.parent
 MODEL_ONLY_SCOPE = "model-only-v1"
@@ -531,8 +531,7 @@ def run_model_prompt_suite(
 ):
     print(f"\n--- {suite} ({MODEL_ONLY_SCOPE}) ---")
     task_spec = yaml.safe_load((REPO / "tasks" / f"{suite}.yaml").read_text())
-    config = yaml.safe_load(suite_config_path.read_text()) if suite == "giraffe_bench" else {}
-    expected = {task["id"] for task in suite_tasks(suite, task_spec, config, model)}
+    expected = {task["id"] for task in task_spec["tasks"]}
     with tempfile.TemporaryDirectory() as td:
         summary_path = Path(td) / "summary.json"
         command = [sys.executable, str(REPO / "runner" / "run_prompt_suite.py"),
@@ -733,10 +732,8 @@ def _run_one_impl(config_path: Path, cfg, config_hash, trials: int = 1, coding_s
 
     base_url = api_base_url or f"http://127.0.0.1:{proxy_port if needs_proxy else raw_port}/v1"
 
-    maximum_mei_visual = (
-        cfg.get("inference_engine") == "mei" and cfg.get("giraffe_only") is True
-        and cfg.get("giraffe_budget", {}).get("mode") == "maximum_verified"
-    )
+    run_visual = giraffe_budget(cfg) is not None
+    maximum_mei_visual = cfg.get("inference_engine") == "mei" and run_visual
     if cfg.get("inference_engine") == "mei" and cfg.get("mei_source_commit"):
         identity = verify_mei_runtime(cfg, base_url=base_url)
         print("Mei runtime provenance: " + json.dumps(identity, sort_keys=True))
@@ -801,16 +798,21 @@ def _run_one_impl(config_path: Path, cfg, config_hash, trials: int = 1, coding_s
                 if proc.returncode != 0 or not complete_model_summary(rows, set(AUTOMATION_TASK_IDS), trials):
                     print("FAILED: automation suite did not complete with usable task/trial coverage")
                     return
-        rows, _ = run_model_prompt_suite(
-            "giraffe_bench", suite_config_path, base_url, model, request_model,
-            inference_engine, trials,
-        )
-        report_ok = _model_report()
-        return rows is not None and report_ok
+        if run_visual:
+            rows, _ = run_model_prompt_suite(
+                "giraffe_bench", suite_config_path, base_url, model, request_model,
+                inference_engine, trials,
+            )
+            if rows is None:
+                _model_report()
+                return False
+        return _model_report()
 
     for suite in MODEL_ONLY_SUITES:
         if suite != "sanity" and viable == "sanity_only":
             break
+        if suite == "giraffe_bench" and not run_visual:
+            continue
         rows, expected = run_model_prompt_suite(
             suite, suite_config_path, base_url, model, request_model, inference_engine,
             trials, generation_profile,
@@ -860,12 +862,10 @@ def run_one(config_path: Path, trials: int = 1, coding_suites=None, stage="all",
     if admitted is not None and hashlib.sha256(config_content).hexdigest() != admitted:
         raise ValueError('config bytes changed after resource admission')
     cfg = yaml.safe_load(config_content)
-    if cfg.get("giraffe_only") is True or "giraffe_budget" in cfg:
-        task_spec = yaml.safe_load((REPO / "tasks/giraffe_bench.yaml").read_text())
-        suite_tasks("giraffe_bench", task_spec, cfg, cfg["model"])
-    if (cfg.get("giraffe_only") is True and cfg.get("inference_engine") == "mei"
-            and cfg.get("giraffe_budget", {}).get("mode") == "maximum_verified"
-            and not cfg.get("mei_source_commit")):
+    budget = giraffe_budget(cfg)
+    if cfg.get("giraffe_only") is True and budget is None:
+        raise ValueError("GiraffeBench requires a profile with a verified maximum reply budget")
+    if budget is not None and cfg.get("inference_engine") == "mei" and not cfg.get("mei_source_commit"):
         raise ValueError("Maximum GiraffeBench on Mei requires pinned runtime provenance")
     config_hash = hashlib.sha256(config_content).hexdigest()[:12]
     if (cfg.get("resource_probe", False) or
@@ -1052,6 +1052,8 @@ def _discover_ordered_configs(repo, inference_engine=None):
         except yaml.YAMLError:
             continue
         if not (isinstance(loaded, dict) and "orchestration" in loaded):
+            continue
+        if loaded.get("giraffe_only") is True:
             continue
         if inference_engine is not None and loaded.get("inference_engine") != inference_engine:
             continue

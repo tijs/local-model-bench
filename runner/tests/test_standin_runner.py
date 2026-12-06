@@ -464,10 +464,6 @@ class StandinRunnerTests(unittest.TestCase):
                             ]
                         )
                     )
-                if "run_prompt_suite.py" in str(command):
-                    Path(command[command.index("--summary-out") + 1]).write_text(
-                        json.dumps([{"task_id": "walking-giraffe", "trial": 1, "pass": True}])
-                    )
                 return SimpleNamespace(returncode=0)
 
             with (
@@ -483,7 +479,7 @@ class StandinRunnerTests(unittest.TestCase):
                 self.assertTrue(bench.run_one(config))
             self.assertEqual(
                 [c[c.index("--suite") + 1] for c in calls if "--suite" in c],
-                ["giraffe_bench"],
+                [],
             )
             self.assertTrue(any("stop_mei_server.sh" in str(c) for c in calls))
             self.assertFalse(any("hermes" in str(c).lower() for c in calls))

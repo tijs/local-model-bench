@@ -73,7 +73,7 @@ Do not publish GitHub activity or push changes without explicit permission.
 
 ## GiraffeBench results in conversations
 
-Full managed runs include the one-shot GiraffeBench visual task. When reporting
+Managed profiles with a verified maximum reply budget include the one-shot GiraffeBench visual task. When reporting
 a run in a conversation, use its emitted absolute visual paths to show each
 trial's preview inline with Markdown image syntax and link its animated GIF.
 Include the model, reasoning level, trial, and render/motion verdict. If a trial has no preview,

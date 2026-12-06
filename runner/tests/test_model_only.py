@@ -150,7 +150,7 @@ class ModelOnlyScopeTests(unittest.TestCase):
                 self.assertTrue(rb.run_one(config))
             self.assertEqual(
                 [c[c.index("--suite") + 1] for c in calls if "--suite" in c],
-                ["sanity", "model_tools", "giraffe_bench"],
+                ["sanity", "model_tools"],
             )
             self.assertFalse(any("hermes" in str(c).lower() for c in calls))
 

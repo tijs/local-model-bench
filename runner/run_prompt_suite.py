@@ -143,75 +143,18 @@ def giraffe_budget(config):
     settings = config.get("giraffe_budget")
     if settings is None:
         return None
-    if not isinstance(settings, dict) or settings.get("mode") not in ("fixed", "maximum_verified"):
-        raise ValueError("giraffe_budget.mode must be fixed or maximum_verified")
+    if not isinstance(settings, dict) or settings.get("mode") != "maximum_verified":
+        raise ValueError("GiraffeBench requires giraffe_budget.mode: maximum_verified")
     timeout, task_timeout = settings.get("timeout_seconds"), settings.get("task_timeout_seconds")
     if type(timeout) is not int or type(task_timeout) is not int or not 1 <= timeout < task_timeout <= 64800:
         raise ValueError("GiraffeBench generation and task timeouts must be increasing positive integers")
-    if settings["mode"] == "fixed":
-        limit = settings.get("max_tokens")
-    else:
-        context, prompt = config.get("context_cap"), settings.get("prompt_tokens")
-        verification = settings.get("verification")
-        if (type(context) is not int or type(prompt) is not int or not 1 <= prompt < context
-                or config.get("giraffe_reasoning_efforts") != {}
-                or not isinstance(verification, str) or not verification.strip()):
-            raise ValueError("Maximum GiraffeBench requires a verified context and measured default-effort prompt size")
-        limit = context - prompt
-    if type(limit) is not int or limit <= 0:
-        raise ValueError("GiraffeBench reply budget must be a positive integer")
-    return dict(settings, max_tokens=limit)
-
-
-def suite_tasks(suite, task_spec, config, model):
-    """Resolve GiraffeBench lanes from model and backend capabilities."""
-    if suite != "giraffe_bench":
-        return task_spec["tasks"]
-
-    budget = giraffe_budget(config)
-    levels = ("low", "medium", "high")
-    model_repo = model.partition(" ")[0].partition(":")[0].rsplit("/", 1)[-1]
-    muse = model_repo == "Muse-Glimmer-30B" or model_repo.startswith("Muse-Glimmer-30B-")
-    mapping = config.get("giraffe_reasoning_efforts")
-    if mapping is None:
-        if model_repo == "Qwen3.8-27B" or model_repo.startswith("Qwen3.8-27B-"):
-            # Qwen's model card documents these three distinct settings.
-            mapping = {"low": "low", "medium": "medium", "high": "xhigh"}
-        elif muse:
-            mapping = {level: level for level in levels}
-        else:
-            declared = {
-                profile.get("reasoning_effort")
-                for profile in (config.get("generation_profiles") or {}).values()
-            }
-            # A lone medium in legacy profiles also represents a placeholder
-            # for models whose templates provide no effort scale.
-            mapping = {level: level for level in levels if level in declared}
-            if "xhigh" in declared and "high" not in mapping:
-                mapping["high"] = "xhigh"
-            if len(mapping) < 2:
-                mapping = {}
-    if (
-        not isinstance(mapping, dict)
-        or mapping.keys() - set(levels)
-        or any(not isinstance(value, str) or not value.strip() for value in mapping.values())
-        or len(set(mapping.values())) != len(mapping)
-    ):
-        raise ValueError("giraffe_reasoning_efforts must map low/medium/high to distinct effort strings")
-
-    tasks = []
-    for task in task_spec["tasks"]:
-        if not mapping:
-            tasks.append(dict(task, effort_level="default", reasoning_budget=budget or task_spec))
-        for level in levels:
-            if level in mapping:
-                tasks.append(dict(
-                    task, id=f"{task['id']}-{level}", effort_level=level,
-                    reasoning_effort=mapping[level],
-                    reasoning_control="system_prompt" if muse else "reasoning_effort",
-                    reasoning_budget=budget or task_spec["reasoning_budget"],
-                ))
-    return tasks
+    context, prompt = config.get("context_cap"), settings.get("prompt_tokens")
+    verification = settings.get("verification")
+    if (type(context) is not int or type(prompt) is not int or not 1 <= prompt < context
+            or config.get("giraffe_reasoning_efforts", {}) != {}
+            or not isinstance(verification, str) or not verification.strip()):
+        raise ValueError("GiraffeBench requires a verified context and measured default-effort prompt size")
+    return dict(settings, max_tokens=context - prompt)
 
 
 def main(*, _allow_archived_suites=False):
@@ -303,7 +246,6 @@ def main(*, _allow_archived_suites=False):
     # rows; the config block below resolves the actual name when present.
     selected_profile_name = None
     if args.config:
-        config_hash, config_path = snapshot_config(args.config)
         config_yaml = yaml.safe_load(Path(args.config).read_text())
         rank_eligible = config_rank_eligible(config_yaml)
         raw_port = (config_yaml.get("orchestration") or {}).get("raw_port")  # for
@@ -401,23 +343,27 @@ def main(*, _allow_archived_suites=False):
                 )
             hermes_ops_generation = generation_profiles[selected_profile_name]
 
-    if args.suite == "giraffe_bench" and args.generation_profile is not None:
-        ap.error("GiraffeBench uses the model's configured reasoning levels")
+    is_giraffe = args.suite == "giraffe_bench"
+    budget = task_spec
+    if is_giraffe:
+        if args.generation_profile is not None:
+            ap.error("GiraffeBench uses the model's default reasoning effort")
+        try:
+            budget = giraffe_budget(config_yaml)
+        except ValueError as exc:
+            ap.error(str(exc))
+        if budget is None:
+            ap.error("GiraffeBench requires a profile with a verified maximum reply budget")
+    trial_timeout = budget.get("task_timeout_seconds", task_timeout)
+    if args.config:
+        config_hash, config_path = snapshot_config(args.config)
 
     rows = []
-    for task in suite_tasks(args.suite, task_spec, config_yaml, args.model):
+    for task in task_spec["tasks"]:
         if args.only_task and task["id"] != args.only_task:
             continue
-        effort_level = task.get("effort_level")
-        effort = task.get("reasoning_effort")
         generation = hermes_ops_generation
-        profile_name = selected_profile_name
-        effort_control = task.get("reasoning_control")
-        budget = task.get("reasoning_budget", task_spec)
-        trial_timeout = budget.get("task_timeout_seconds", task_timeout)
-        if effort_level:
-            generation = {"reasoning_effort": effort} if effort_control == "reasoning_effort" else {}
-            profile_name = effort_level
+        profile_name = "default" if is_giraffe else selected_profile_name
         for trial in range(1, args.trials + 1):
             result_path_rel = None
             partial_output_rel = None
@@ -437,9 +383,6 @@ def main(*, _allow_archived_suites=False):
                     if "tools_file" in prompt_spec:
                         prompt_spec["tools"] = json.loads((REPO / prompt_spec.pop("tools_file")).read_text())
                     suffix = system_prompt_suffix
-                    if effort_control == "system_prompt":
-                        suffix = re.sub(r"(?im)^reasoning strength:[^\n]*", "", suffix or "").strip()
-                        suffix = f"{suffix}\nReasoning strength: {effort}".strip()
                     if suffix:
                         prompt_spec["system_prompt"] = (
                             prompt_spec.get("system_prompt", "") + "\n\n" + suffix
@@ -458,12 +401,10 @@ def main(*, _allow_archived_suites=False):
                     ]
                     if api_key_env:
                         cmd += ["--api-key-env", api_key_env]
-                    max_tokens = hermes_ops_max_tokens
-                    if effort_level:
-                        max_tokens = budget["max_tokens"]
+                    max_tokens = budget["max_tokens"] if is_giraffe else hermes_ops_max_tokens
                     if max_tokens is not None:
                         cmd += ["--max-tokens", str(max_tokens)]
-                    if not generation and effort is None:
+                    if not generation:
                         # Historic deterministic default, preserved
                         # byte-for-byte: with NO generation profile selected,
                         # temperature is explicitly 0 (see run_prompt.py's
@@ -633,7 +574,7 @@ def main(*, _allow_archived_suites=False):
                         )
                     elif visual_task:
                         error = parsed.get("error")
-                        expected_prompt = budget.get("prompt_tokens") if budget.get("mode") == "maximum_verified" else None
+                        expected_prompt = budget.get("prompt_tokens")
                         if error and not parsed.get("prompt_tokens") and "HTTP Error 503:" in error:
                             passed, harness_crashed, grade_output = False, True, str(error)
                         elif not error and expected_prompt is not None and parsed.get("prompt_tokens") != expected_prompt:
@@ -788,23 +729,21 @@ def main(*, _allow_archived_suites=False):
                 "peak_rss_gb": round(peak_rss_gb, 2) if peak_rss_gb is not None else None,
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
-            if effort_level:
+            if is_giraffe:
                 row.update(
-                    effort_level=effort_level,
-                    reasoning_effort=effort,
-                    reasoning_control=effort_control,
+                    effort_level="default",
                     reasoning_tokens=parsed.get("reasoning_tokens"),
                     max_tokens=budget["max_tokens"],
-                    reply_budget_mode=budget.get("mode", "fixed" if effort is None else "reasoning_effort"),
+                    reply_budget_mode=budget["mode"],
                     task_timeout_seconds=trial_timeout,
                 )
             if visual is not None:
                 row["visual"] = visual
                 if visual.get("preview_path"):
                     preview = REPO / visual["preview_path"]
-                    print(f"GiraffeBench visual ({effort_level}, trial {trial}): {preview}")
+                    print(f"GiraffeBench visual (default, trial {trial}): {preview}")
                 if visual.get("animation_path"):
-                    print(f"GiraffeBench animation ({effort_level}, trial {trial}): {REPO / visual['animation_path']}")
+                    print(f"GiraffeBench animation (default, trial {trial}): {REPO / visual['animation_path']}")
             rows.append(row)
             # Written immediately, not batched (adversarial review
             # finding H-3, same fix as run_fixture_suite.py) — a

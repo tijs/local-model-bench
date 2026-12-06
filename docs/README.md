@@ -31,12 +31,12 @@ adds Gemma RAM13GB and ToolSpace IQ4_XS.
 - [Candidate campaign](CANDIDATE_CAMPAIGN.md): Groot, ThinkingCap, Logics-SWE,
   Clover and reference retests, with evidence links and open qualification work.
 - [Release history](releases/): method and tooling changes, including
-  [benchmark-v9.14.0](releases/benchmark-v9.14.0.md).
+  [benchmark-v9.15.0](releases/benchmark-v9.15.0.md).
 
 ## Running and understanding the benchmark
 
 - [Household workflows](PEIXINHO_STANDIN.md): synthetic state, tools and grading.
-- [GiraffeBench](../README.md#giraffebench): one-shot visual generation and reasoning-effort comparisons.
+- [GiraffeBench](../README.md#giraffebench) measures one-shot visual generation at each profile's verified maximum reply budget.
 - [Python automation](PYTHON_AUTOMATION.md): script tasks, unseen inputs,
   containment and budgets.
 - [Resource admission](RESOURCE_ADMISSION.md): capacity estimates, pressure,
